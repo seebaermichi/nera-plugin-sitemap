@@ -1,6 +1,6 @@
 {
     "name": "@nera-static/plugin-sitemap",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "description": "A plugin for Nera static site generator to generate a sitemap.xml for every rendered page, plus a robots.txt pointer to it.",
     "main": "index.js",
     "type": "module",
@@ -57,10 +57,5 @@
         "@nera-static/test-utils": "^1.1.0",
         "husky": "^9.1.7",
         "vitest": "^5.0.3"
-    },
-    "nera-stan": {
-        "skip": {
-            "structure/readme-outline": "temporary while the stage-3 migration runs: Step 5 rewrites the README to the outline and removes this entry"
-        }
     }
 }

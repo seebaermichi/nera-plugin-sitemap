@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-01
+
+### Changed
+
+-   Requires Node.js 22.12.0 or later (was `^20.19.0 || >=22.0.0`), the floor `@nera-static/core` already documents.
+-   `<lastmod>` reads more frontmatter keys, in a new order: the last change from `updated`, `updatedAt`, `lastmod`, `dateModified`, else the publication date from `date`, `datePublished`, `published` (was `lastmod`, `updatedAt`, `updated`, `date`). A page with both `lastmod` and `updated` is now listed with `updated`. `createdAt` is still never read.
+-   A date with a time is written in UTC with seconds: a string with an offset such as `'2026-10-08T11:30+02:00'`, passed through as is before, is now written as `2026-10-08T09:30:00Z`, the same instant. A string without `Z` or offset is read as UTC.
+-   A partial date (`'2026'`, `'2026-10'`), written as is before, is no date any more: the build prints a warning naming the page and the key, the next key is tried, and without one the page is listed without `<lastmod>`.
+-   Dates, URLs, XML escaping, page selection, languages, config and warnings come from `@nera-static/plugin-utils` (`^1.8.0`), the helpers every Nera plugin shares.
+-   `CACHE_DIR` is no longer exported from the package entry, which now exports only the hooks (`getAppData`, `getAssets`). Core never read it; the cache folder is still `.nera-cache/sitemap/`.
+
+### Fixed
+
+-   A day that does not exist in a quoted date (`'2026-02-30'`) is dropped with a warning instead of being written as `<lastmod>`; the next key is tried.
+-   A value that is not a date (`1.10.2026`, a number) now prints a warning naming the page and the key instead of being skipped silently.
+-   Characters XML 1.0 forbids even escaped (control characters except tab, line feed and carriage return) are dropped from the sitemap, so every page yields a well-formed file.
+-   A `lang` with surrounding spaces (`lang: ' de '`, in the page or in `config/app.yaml`) is trimmed, so the page pairs with its translations; a blank `lang` counts as none.
+-   `constructor:` (or another key every JavaScript object inherits) in `config/sitemap.yaml` now warns as an unknown key like any other.
+
 ## [1.1.1] - 2026-10-25
 
 ### Fixed

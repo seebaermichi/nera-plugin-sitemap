@@ -5,6 +5,7 @@
 // not count as shipped.
 import fs from 'node:fs'
 import path from 'node:path'
+import { IGNORE_FILE, isIgnoredAsset, readIgnoreList } from '@nera-static/plugin-utils/glob'
 import { requireFromSite } from '@nera-static/plugin-utils/packages'
 
 /** The file name, both in the site's assets folder and under `public/`. */
@@ -54,34 +55,6 @@ export function themeRobotsPath({ cwd = process.cwd(), app } = {}) {
     return null
 }
 
-/** The site's ignore list file, read from the site root as core reads it. */
-export const IGNORE_FILE = '.neraignore'
-
-/**
- * The patterns in the site's `.neraignore` (one per line, trimmed, blank
- * lines dropped), or `[]` without one — core's `getIgnoredFiles` in
- * `render.js`, which reads the file from the site root, not `assets/`.
- */
-export function readIgnoreList(cwd = process.cwd()) {
-    const file = path.join(cwd, IGNORE_FILE)
-    if (!fs.existsSync(file)) return []
-    return fs.readFileSync(file, 'utf8')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line !== '')
-}
-
-/**
- * Whether core's site asset pass skips `file`: its path relative to
- * `assetsRoot`, with POSIX separators, equals a pattern or starts with a
- * pattern plus `/` — core's `ignoreFiles` in `render.js`, inverted. So
- * `robots` never matches `robots.txt`, and there are no wildcards.
- */
-export function isIgnored(ignoreList, file, assetsRoot) {
-    const relative = path.relative(assetsRoot, file).replace(/\\/g, '/')
-    return ignoreList.some((pattern) => relative === pattern || relative.startsWith(`${pattern}/`))
-}
-
 const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true
 
 /**
@@ -100,7 +73,7 @@ const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() 
 export function robotsAssets({ cwd = process.cwd(), app, sitemapUrl, cacheDir, warn }) {
     const site = siteRobotsPath({ cwd, app })
     const theme = themeRobotsPath({ cwd, app })
-    const siteIgnored = isIgnored(readIgnoreList(cwd), site, path.dirname(site))
+    const siteIgnored = isIgnoredAsset(readIgnoreList(cwd), site, path.dirname(site))
     const own = isFile(site) && !siteIgnored ? site : theme && isFile(theme) ? theme : null
     if (own) {
         if (!hasSitemapLine(fs.readFileSync(own, 'utf-8'))) {

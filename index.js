@@ -9,11 +9,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { assertCoreVersion } from '@nera-static/plugin-utils/guard'
 import { createLogger } from '@nera-static/plugin-utils/log'
-import { resolveOrigin } from '@nera-static/plugin-utils/urls'
+import { joinUrl, resolveOrigin } from '@nera-static/plugin-utils/urls'
 import { CACHE_DIR, loadConfig } from './src/config.js'
 import { robotsAssets } from './src/robots.js'
 import { buildSitemap, protocolLimitWarning } from './src/sitemap.js'
-import { joinUrl } from './src/urls.js'
 
 const log = createLogger('plugin-sitemap')
 

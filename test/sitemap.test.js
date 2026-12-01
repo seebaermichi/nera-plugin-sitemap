@@ -1,66 +1,88 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_BYTES, MAX_URLS, buildSitemap, collectAlternates, isListed, pickLastmod, protocolLimitWarning, toLastmod } from '../src/sitemap.js'
+import { MAX_BYTES, MAX_URLS, buildSitemap, collectAlternates, isListed, pickLastmod, protocolLimitWarning } from '../src/sitemap.js'
 
 const ORIGIN = 'https://example.com'
 const pageData = (meta) => ({ content: '', meta: { layout: 'pages/default.pug', ...meta } })
 
-describe('toLastmod', () => {
-    it('writes a Date at UTC midnight as YYYY-MM-DD', () => {
-        expect(toLastmod(new Date('2026-10-01T00:00:00Z'))).toBe('2026-10-01')
-    })
-
-    it('writes any other Date as ISO without milliseconds', () => {
-        expect(toLastmod(new Date('2026-10-01T09:30:15.123Z'))).toBe('2026-10-01T09:30:15Z')
-    })
-
-    it('keeps W3C Datetime strings verbatim', () => {
-        for (const value of [
-            '2026',
-            '2026-10',
-            '2026-10-01',
-            '2026-10-01T09:30Z',
-            '2026-10-01T09:30:15+02:00',
-            '2026-10-01T09:30:15.5-05:00',
-        ]) {
-            expect(toLastmod(value)).toBe(value)
-        }
-    })
-
-    it('rejects anything else', () => {
-        for (const value of [
-            new Date('nope'),
-            'yesterday',
-            '01.10.2026',
-            '2026-13-01',
-            '2026-10-01T09:30',
-            '2026-10-01 09:30:00Z',
-            1759276800000,
-            null,
-            undefined,
-        ]) {
-            expect(toLastmod(value)).toBeNull()
-        }
+describe('pickLastmod', () => {
+    it('writes a Date at UTC midnight as YYYY-MM-DD, any other as ISO without milliseconds', () => {
+        expect(pickLastmod({ date: new Date('2026-10-01T00:00:00Z') })).toBe('2026-10-01')
+        expect(pickLastmod({ date: new Date('2026-10-01T09:30:15.123Z') })).toBe('2026-10-01T09:30:15Z')
     })
 
     it('never falls back to Date#toString', () => {
         const date = new Date('2026-10-01T09:30:00Z')
-        expect(toLastmod(date)).not.toBe(date.toString())
-        expect(toLastmod(date)).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/)
-    })
-})
-
-describe('pickLastmod', () => {
-    it('prefers lastmod, then updatedAt, then updated, then date', () => {
-        const all = { lastmod: '2026-03-01', updatedAt: '2026-02-01', updated: '2026-01-15', date: '2026-01-01' }
-        expect(pickLastmod(all)).toBe('2026-03-01')
-        expect(pickLastmod({ ...all, lastmod: undefined })).toBe('2026-02-01')
-        expect(pickLastmod({ ...all, lastmod: undefined, updatedAt: undefined })).toBe('2026-01-15')
-        expect(pickLastmod({ updated: new Date('2026-01-12T00:00:00Z'), date: new Date('2025-11-04T00:00:00Z') })).toBe('2026-01-12')
-        expect(pickLastmod({ date: '2026-01-01' })).toBe('2026-01-01')
+        expect(pickLastmod({ date })).not.toBe(date.toString())
+        expect(pickLastmod({ date })).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/)
     })
 
-    it('skips an invalid value and tries the next key', () => {
-        expect(pickLastmod({ lastmod: 'soon', date: new Date('2026-01-01T00:00:00Z') })).toBe('2026-01-01')
+    it('writes a time with an offset as the same instant in UTC', () => {
+        expect(pickLastmod({ date: '2026-10-01T09:30+02:00' })).toBe('2026-10-01T07:30:00Z')
+        expect(pickLastmod({ date: '2026-10-01T09:30:15.5-05:00' })).toBe('2026-10-01T14:30:15Z')
+        expect(pickLastmod({ date: '2026-10-01T09:30Z' })).toBe('2026-10-01T09:30:00Z')
+    })
+
+    it('prefers the updated keys (updated, updatedAt, lastmod, dateModified) over the published ones', () => {
+        const all = {
+            updated: '2026-04-01',
+            updatedAt: '2026-03-01',
+            lastmod: '2026-02-01',
+            dateModified: '2026-01-15',
+            date: '2026-01-01',
+            datePublished: '2025-12-01',
+            published: '2025-11-01',
+        }
+        expect(pickLastmod(all)).toBe('2026-04-01')
+        expect(pickLastmod({ ...all, updated: undefined })).toBe('2026-03-01')
+        expect(pickLastmod({ ...all, updated: undefined, updatedAt: undefined })).toBe('2026-02-01')
+        expect(pickLastmod({ dateModified: '2026-01-15', date: '2026-01-01' })).toBe('2026-01-15')
+        expect(pickLastmod({ date: '2026-01-01', datePublished: '2025-12-01' })).toBe('2026-01-01')
+        expect(pickLastmod({ datePublished: '2025-12-01', published: '2025-11-01' })).toBe('2025-12-01')
+        expect(pickLastmod({ published: '2025-11-01' })).toBe('2025-11-01')
+    })
+
+    it('lets updated beat date', () => {
+        expect(pickLastmod({ updated: new Date('2026-01-12T00:00:00Z'), date: new Date('2025-11-04T00:00:00Z') }))
+            .toBe('2026-01-12')
+    })
+
+    it('skips an invalid value with a warning and tries the next key', () => {
+        const warnings = []
+        const warn = (message) => warnings.push(message)
+        expect(pickLastmod({ href: '/a.html', lastmod: 'soon', date: new Date('2026-01-01T00:00:00Z') }, { warn }))
+            .toBe('2026-01-01')
+        expect(warnings).toEqual([
+            '/a.html: ignoring lastmod "soon", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z',
+        ])
+    })
+
+    it('drops a day that does not exist, with a warning', () => {
+        const warnings = []
+        expect(pickLastmod({ href: '/a.html', date: '2026-02-30' }, { warn: (m) => warnings.push(m) })).toBeNull()
+        expect(warnings).toHaveLength(1)
+        expect(warnings[0]).toMatch(/^\/a\.html: ignoring date "2026-02-30"/)
+    })
+
+    it('drops a partial date (YYYY, YYYY-MM), with a warning', () => {
+        for (const value of ['2026', '2026-09']) {
+            const warnings = []
+            expect(pickLastmod({ href: '/a.html', updatedAt: value }, { warn: (m) => warnings.push(m) })).toBeNull()
+            expect(warnings).toEqual([
+                `/a.html: ignoring updatedAt "${value}", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z`,
+            ])
+        }
+    })
+
+    it('rejects anything else that is not a date', () => {
+        for (const value of [new Date('nope'), 'yesterday', '01.10.2026', '2026-13-01', '2026-10-01T24:00Z', 1759276800000]) {
+            expect(pickLastmod({ date: value })).toBeNull()
+        }
+    })
+
+    it('stays quiet for absent, null or blank values', () => {
+        const warnings = []
+        expect(pickLastmod({ updated: null, lastmod: '  ', date: undefined }, { warn: (m) => warnings.push(m) })).toBeNull()
+        expect(warnings).toEqual([])
     })
 
     it('never uses createdAt (core may have filled it from the birthtime)', () => {
@@ -208,6 +230,26 @@ describe('buildSitemap', () => {
         expect(xml).not.toContain('<lastmod>')
     })
 
+    it('drops an impossible date and tells onWarning, leaving the page listed', () => {
+        const warnings = []
+        const xml = buildSitemap([pageData({ href: '/a.html', date: '2026-02-30' })], {
+            origin: ORIGIN,
+            onWarning: (message) => warnings.push(message),
+        })
+        expect(xml).toContain('<loc>https://example.com/a.html</loc>')
+        expect(xml).not.toContain('<lastmod>')
+        expect(warnings).toEqual([
+            '/a.html: ignoring date "2026-02-30", expected a date like 2026-10-01 or 2026-10-01T09:30:00Z',
+        ])
+    })
+
+    it('writes well-formed XML for a control character in an href', () => {
+        const xml = buildSitemap([pageData({ href: '/a\u0001b\u001f.html' })], { origin: ORIGIN })
+        expect(xml).toContain('<loc>https://example.com/a%01b%1F.html</loc>')
+        const controls = [...xml].filter((char) => char < ' ' && !'\t\n\r'.includes(char))
+        expect(controls).toEqual([])
+    })
+
     it('percent-encodes a <loc> before XML-escaping it', () => {
         const xml = buildSitemap([pageData({ href: '/a&b c.html' }), pageData({ href: '/über.html' })], { origin: ORIGIN })
         expect(xml).toContain('<loc>https://example.com/a&amp;b%20c.html</loc>')
@@ -304,6 +346,18 @@ describe('hreflang alternates', () => {
         ], { origin: ORIGIN, lang: 'en' })
 
         expect(xml).toContain(link('en', '/a.html'))
+        expect(xml.match(/<xhtml:link/g)).toHaveLength(4)
+    })
+
+    it('trims page and site languages, so lang: " de " pairs with de', () => {
+        const xml = buildSitemap([
+            pageData({ href: '/a.html', slug: 'a' }),
+            pageData({ href: '/de/a.html', lang: ' de ', slug: 'a' }),
+        ], { origin: ORIGIN, lang: ' en ' })
+
+        expect(xml).toContain(link('de', '/de/a.html'))
+        expect(xml).toContain(link('en', '/a.html'))
+        expect(xml).not.toContain('hreflang=" de "')
         expect(xml.match(/<xhtml:link/g)).toHaveLength(4)
     })
 

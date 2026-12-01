@@ -5,8 +5,6 @@ import { createLogger } from '@nera-static/plugin-utils/log'
 import { captureConsole, tempDir, writeFiles } from '@nera-static/test-utils'
 import {
     hasSitemapLine,
-    isIgnored,
-    readIgnoreList,
     robotsAssets,
     robotsTxt,
     siteRobotsPath,
@@ -102,37 +100,6 @@ describe('themeRobotsPath', () => {
     it('resolves a local ./ theme from the site root', () => {
         const app = { theme: { name: './themes/classic', package: null } }
         expect(themeRobotsPath({ cwd, app })).toBe(path.join(cwd, 'themes/classic/assets/robots.txt'))
-    })
-})
-
-describe('readIgnoreList', () => {
-    it('is empty without a .neraignore', () => {
-        expect(readIgnoreList(cwd)).toEqual([])
-    })
-
-    it('reads trimmed, non-blank lines from the site root, not from assets/', () => {
-        writeFiles(cwd, { '.neraignore': 'robots.txt\r\n\n  drafts  \n' })
-        writeFiles(cwd, { 'assets/.neraignore': 'other\n' })
-        expect(readIgnoreList(cwd)).toEqual(['robots.txt', 'drafts'])
-    })
-})
-
-describe('isIgnored', () => {
-    const root = path.join('/site', 'assets')
-
-    it('matches an exact path relative to the assets folder', () => {
-        expect(isIgnored(['robots.txt'], path.join(root, 'robots.txt'), root)).toBe(true)
-        expect(isIgnored(['assets/robots.txt'], path.join(root, 'robots.txt'), root)).toBe(false)
-    })
-
-    it('matches a directory prefix only at a / boundary', () => {
-        expect(isIgnored(['seo'], path.join(root, 'seo/robots.txt'), root)).toBe(true)
-        expect(isIgnored(['robots'], path.join(root, 'robots.txt'), root)).toBe(false)
-        expect(isIgnored(['robots.tx'], path.join(root, 'robots.txt'), root)).toBe(false)
-    })
-
-    it('ignores nothing with an empty list', () => {
-        expect(isIgnored([], path.join(root, 'robots.txt'), root)).toBe(false)
     })
 })
 

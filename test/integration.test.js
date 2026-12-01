@@ -27,7 +27,7 @@ function makeSitemapSite(files = {}) {
         files: {
             'pages/index.md': markdown('title: Home\nlayout: layout.pug\ndate: 2026-10-01'),
             'pages/q&a.md': markdown('title: Q and A\nlayout: layout.pug\nlastmod: 2026-10-05T12:30:00Z'),
-            'pages/de/index.md': markdown('title: Start\nlayout: layout.pug\nlang: de\nupdatedAt: 2026-09'),
+            'pages/de/index.md': markdown('title: Start\nlayout: layout.pug\nlang: de\nupdatedAt: 2026-09-15'),
             'pages/de/impressum.md': markdown('title: Impressum\nlayout: layout.pug\nlang: de'),
             'pages/fragment.md': markdown('title: No layout, never rendered'),
             'pages/hidden.md': markdown('title: Hidden\nlayout: layout.pug\nsitemap: false'),
@@ -47,7 +47,7 @@ const SITEMAP = [
     '    </url>',
     '    <url>',
     '        <loc>https://example.com/de/index.html</loc>',
-    '        <lastmod>2026-09</lastmod>',
+    '        <lastmod>2026-09-15</lastmod>',
     '    </url>',
     '    <url>',
     '        <loc>https://example.com/index.html</loc>',

@@ -1,33 +1,33 @@
+// The plugin's config: config/sitemap.yaml in the site, every key optional, and
+// where the plugin keeps the files it hands to core. The readers of
+// @nera-static/plugin-utils/config merge the file over defaults() key by key and
+// warn about an unknown key or a bad value, which then keeps its default rather
+// than failing the build.
 import path from 'node:path'
-import { getConfig } from '@nera-static/plugin-utils'
+import { createConfigReader, loadPluginConfig } from '@nera-static/plugin-utils/config'
+import { isText } from '@nera-static/plugin-utils/values'
 import { ROBOTS_FILE } from './robots.js'
-import { trimOrigin } from './urls.js'
-import { warn } from './warn.js'
 
-// `config/sitemap.yaml` is optional and every key has a default (ROADMAP D7
-// and "Configuration"). `getConfig` returns `{}` for a missing file, so each
-// key gets its own JS fallback here. A key with a bad value warns and falls
-// back to its default rather than failing the build.
+/** The config file's name in the site's config folder, without `.yaml`. */
+export const CONFIG_NAME = 'sitemap'
 
-export function defaults() {
-    return {
-        output: 'sitemap.xml',
-        exclude: [],
-        robots: true,
-        alternates: 'auto',
-        alternates_identifier: 'slug',
-    }
-}
+/** The config file as the site owner knows it, the prefix of every config warning. */
+export const CONFIG_FILE = `config/${CONFIG_NAME}.yaml`
 
-const isPlainObject = (value) =>
-    value !== null && typeof value === 'object' && !Array.isArray(value)
+/**
+ * The plugin's cache folder, relative to the site root: the sitemap and the
+ * generated `robots.txt` are written here, and core copies them into `public/`
+ * through `getAssets` (a plugin runs before core empties `public/`).
+ */
+export const CACHE_DIR = path.join('.nera-cache', 'sitemap')
 
-const show = (value) => JSON.stringify(value)
-
-function bad(key, value, fallback) {
-    warn(`config/sitemap.yaml: invalid ${key} ${show(value)}, using ${show(fallback)}`)
-    return fallback
-}
+const DEFAULTS = Object.freeze({
+    output: 'sitemap.xml',
+    exclude: [],
+    robots: true,
+    alternates: 'auto',
+    alternates_identifier: 'slug',
+})
 
 /**
  * `output` as a normalized POSIX path inside `public/`, or null when it is
@@ -44,101 +44,70 @@ export function safeOutput(value) {
     return normalized
 }
 
-function readExclude(value, fallback) {
+// A single string is a one-item list; entries that are not non-empty strings
+// are dropped with one warning.
+function readExclude(value, current, reader) {
     const list = typeof value === 'string' ? [value] : value
-    if (!Array.isArray(list)) return bad('exclude', value, fallback)
+    if (!Array.isArray(list)) return reader.bad('exclude', value, current)
     const patterns = list.filter((pattern) => typeof pattern === 'string' && pattern !== '')
     if (patterns.length !== list.length) {
-        warn('config/sitemap.yaml: ignoring exclude entries that are not non-empty strings')
+        reader.warn('ignoring exclude entries that are not non-empty strings')
     }
     return patterns
 }
 
-// `robots.txt` is the pointer's own path (D6); a sitemap there would collide
-// with it in the cache and in `public/`.
-const readOutput = (value, fallback) => {
+// `robots.txt` is the pointer's own path; a sitemap there would collide with
+// it in the cache and in `public/`.
+function readOutput(value, current, reader) {
     const output = safeOutput(value)
-    return output && output !== ROBOTS_FILE ? output : bad('output', value, fallback)
+    return output && output !== ROBOTS_FILE ? output : reader.bad('output', value, current)
 }
 
 // `auto` (or `true`) writes hreflang alternates for translated pages, `false`
-// turns them off (O1); anything else warns.
-const readAlternates = (value, fallback) => {
+// turns them off; anything else warns.
+function readAlternates(value, current, reader) {
     if (value === false) return false
     if (value === 'auto' || value === true) return 'auto'
-    return bad('alternates', value, fallback)
+    return reader.bad('alternates', value, current)
 }
 
-const readIdentifier = (value, fallback) =>
-    typeof value === 'string' && value.trim() !== ''
-        ? value.trim()
-        : bad('alternates_identifier', value, fallback)
+const readIdentifier = (value, current, reader) =>
+    isText(value) ? value.trim() : reader.bad('alternates_identifier', value, current)
 
-const readers = {
+const READERS = {
     output: readOutput,
     exclude: readExclude,
-    // Anything but `false` keeps the pointer on (ROADMAP "Configuration").
+    // Anything but `false` keeps the robots.txt pointer on.
     robots: (value) => value !== false,
     alternates: readAlternates,
     alternates_identifier: readIdentifier,
 }
 
+/** The full default config, a fresh copy on every call. */
+export function defaults() {
+    return structuredClone(DEFAULTS)
+}
+
 /**
- * Merge a raw config object over the defaults, key by key, with validation.
- * Pure apart from warnings; `normalizeConfig({})` is the full default config.
- *
- * @param {object} raw parsed `config/sitemap.yaml`
+ * The config from a parsed config/sitemap.yaml: defaults() with every valid key
+ * of `raw` over it. Pure apart from warnings; `normalizeConfig({})` is the full
+ * default config.
+ * @param {unknown} raw the parsed file (`{}` when it is missing)
+ * @param {{ warn?: (message: string) => void }} [options] where warnings go
  * @returns {{ output: string, exclude: string[], robots: boolean,
  *   alternates: 'auto' | false, alternates_identifier: string }}
  */
-export function normalizeConfig(raw) {
-    const config = defaults()
-    if (raw === null || raw === undefined) return config
-    if (!isPlainObject(raw)) {
-        warn('config/sitemap.yaml: expected a mapping at the top level, using defaults')
-        return config
-    }
-
-    for (const [key, value] of Object.entries(raw)) {
-        const read = readers[key]
-        if (!read) {
-            warn(`config/sitemap.yaml: ignoring unknown key ${show(key)}`)
-            continue
-        }
-        // A key present but empty reads as null; treat it like an absent key.
-        if (value === null) continue
-        config[key] = read(value, config[key])
-    }
-    return config
-}
-
-const configFile = (cwd, app, name) =>
-    path.resolve(cwd, app?.folders?.config || 'config', name)
-
-/**
- * Read and normalize the site's `config/sitemap.yaml`. Called inside the
- * hook, not at module scope, so each build (and each test) sees the current
- * file. `app.folders.config` is honoured when set, like the rest of the
- * pipeline.
- *
- * @param {{ cwd?: string, app?: object }} [options]
- */
-export function loadConfig({ cwd = process.cwd(), app } = {}) {
-    return normalizeConfig(getConfig(configFile(cwd, app, 'sitemap.yaml')))
+export function normalizeConfig(raw, { warn } = {}) {
+    return createConfigReader({ file: CONFIG_FILE, defaults: DEFAULTS, readers: READERS, warn }).normalize(raw)
 }
 
 /**
- * The site origin without trailing slashes (D2): `app.origin`, else
- * `app_origin` from `config/canonical-links.yaml` — the order
- * plugin-canonical-links and validate use. '' when neither is set; the
- * canonical-links file is only read when `app.origin` is missing, and a
- * missing file reads as `{}`.
- *
- * @param {{ cwd?: string, app?: object }} [options]
+ * The site's config: config/sitemap.yaml below `cwd`, in `app.folders.config`
+ * when the site moved its config folder. Called inside the hook, not at module
+ * scope, so each build (and each test) sees the current file.
+ * @param {{ cwd?: string, app?: object, warn?: (message: string) => void }} [options]
+ * @returns {ReturnType<typeof normalizeConfig>}
  */
-export function resolveOrigin({ cwd = process.cwd(), app } = {}) {
-    const own = trimOrigin(app?.origin)
-    if (own) return own
-    const canonical = getConfig(configFile(cwd, app, 'canonical-links.yaml'))
-    return trimOrigin(isPlainObject(canonical) ? canonical.app_origin : undefined)
+export function loadConfig({ cwd = process.cwd(), app, warn } = {}) {
+    return normalizeConfig(loadPluginConfig(CONFIG_NAME, { cwd, app }), { warn })
 }

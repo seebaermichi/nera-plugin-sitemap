@@ -15,6 +15,10 @@ beforeEach(() => {
 })
 
 describe('plugin hooks', () => {
+    it('exports the hooks and nothing else', () => {
+        expect(Object.keys(plugin).sort()).toEqual(['getAppData', 'getAssets'])
+    })
+
     it('exports the synchronous hooks core calls', () => {
         expect(typeof plugin.getAppData).toBe('function')
         expect(typeof plugin.getAssets).toBe('function')
@@ -32,7 +36,18 @@ describe('plugin hooks', () => {
             'package.json': '{}',
             'node_modules/@nera-static/core/package.json': '{"name":"@nera-static/core","version":"4.12.0"}',
         })
-        expect(() => plugin.getAppData({ app: {}, pagesData: [] })).toThrow(/4\.12\.0 is too old/)
+        expect(() => plugin.getAppData({ app: {}, pagesData: [] })).toThrow(
+            /^plugin-sitemap: @nera-static\/core 4\.12\.0 is too old; it needs >= 4\.13\.0 \(the getAssets hook\)/,
+        )
+    })
+
+    it('getAppData passes on the first core with getAssets', () => {
+        writeFiles(cwd, {
+            'package.json': '{}',
+            'node_modules/@nera-static/core/package.json': '{"name":"@nera-static/core","version":"4.13.0"}',
+        })
+        const app = { lang: 'en' }
+        expect(plugin.getAppData({ app })).toBe(app)
     })
 })
 

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { createLogger } from '@nera-static/plugin-utils/log'
 import { captureConsole, tempDir, writeFiles } from '@nera-static/test-utils'
 import {
     hasSitemapLine,
@@ -13,6 +14,9 @@ import {
 } from '../src/robots.js'
 
 const SITEMAP_URL = 'https://example.com/sitemap.xml'
+
+// The plugin's own logger, so the warnings read exactly as a build prints them.
+const { warn } = createLogger('plugin-sitemap')
 
 let warnings
 let cwd
@@ -134,7 +138,7 @@ describe('isIgnored', () => {
 
 describe('robotsAssets', () => {
     it('writes the generated file to the cache and returns its entry', () => {
-        const entries = robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir })
+        const entries = robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir, warn })
         const from = path.join(cacheDir, 'robots.txt')
         expect(entries).toEqual([{ from, to: 'robots.txt' }])
         expect(fs.readFileSync(from, 'utf-8')).toBe(robotsTxt(SITEMAP_URL))
@@ -144,7 +148,7 @@ describe('robotsAssets', () => {
     it('never overrides the site\'s own robots.txt, and stays quiet when it has a Sitemap line', () => {
         const own = 'User-agent: *\nDisallow: /private/\nSitemap: https://example.com/sitemap.xml\n'
         writeFiles(cwd, { 'assets/robots.txt': own })
-        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
         expect(fs.readFileSync(path.join(cwd, 'assets/robots.txt'), 'utf-8')).toBe(own)
         expect(fs.existsSync(path.join(cacheDir, 'robots.txt'))).toBe(false)
         expect(warnings()).toEqual([])
@@ -152,7 +156,7 @@ describe('robotsAssets', () => {
 
     it('warns once with the line to add when the site\'s file has no Sitemap line', () => {
         writeFiles(cwd, { 'assets/robots.txt': 'User-agent: *\nDisallow:\n' })
-        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
         expect(warnings()).toEqual([
             '⚠️ plugin-sitemap: assets/robots.txt has no Sitemap line, so crawlers reading it ' +
                 'will not find the sitemap. Add: Sitemap: https://example.com/sitemap.xml',
@@ -162,18 +166,18 @@ describe('robotsAssets', () => {
     it('looks for the site\'s file in app.folders.assets, not a hard-coded ./assets', () => {
         const app = { folders: { assets: './theme/assets' } }
         writeFiles(cwd, { 'theme/assets/robots.txt': 'Sitemap: https://example.com/sitemap.xml\n' })
-        expect(robotsAssets({ cwd, app, sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app, sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
 
         // A robots.txt in the unused ./assets folder is not the site's file.
         writeFiles(cwd, { 'assets/robots.txt': 'Sitemap: https://example.com/sitemap.xml\n' })
-        expect(robotsAssets({ cwd, app: { folders: { assets: './static' } }, sitemapUrl: SITEMAP_URL, cacheDir }))
+        expect(robotsAssets({ cwd, app: { folders: { assets: './static' } }, sitemapUrl: SITEMAP_URL, cacheDir, warn }))
             .toEqual([{ from: path.join(cacheDir, 'robots.txt'), to: 'robots.txt' }])
     })
 
     it('generates the file when .neraignore excludes the site\'s robots.txt', () => {
         writeFiles(cwd, { 'assets/robots.txt': 'User-agent: *\nDisallow:\n' })
         writeFiles(cwd, { '.neraignore': 'images\nrobots.txt\n' })
-        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir }))
+        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir, warn }))
             .toEqual([{ from: path.join(cacheDir, 'robots.txt'), to: 'robots.txt' }])
         expect(warnings()).toEqual([])
     })
@@ -182,7 +186,7 @@ describe('robotsAssets', () => {
         const app = { folders: { assets: './theme/assets' } }
         writeFiles(cwd, { 'theme/assets/robots.txt': 'User-agent: *\nDisallow:\n' })
         writeFiles(cwd, { '.neraignore': 'robots.txt\n' })
-        expect(robotsAssets({ cwd, app, sitemapUrl: SITEMAP_URL, cacheDir }))
+        expect(robotsAssets({ cwd, app, sitemapUrl: SITEMAP_URL, cacheDir, warn }))
             .toEqual([{ from: path.join(cacheDir, 'robots.txt'), to: 'robots.txt' }])
         expect(warnings()).toEqual([])
     })
@@ -190,7 +194,7 @@ describe('robotsAssets', () => {
     it('keeps the site\'s robots.txt when no .neraignore pattern matches it', () => {
         writeFiles(cwd, { 'assets/robots.txt': 'User-agent: *\nDisallow:\n' })
         writeFiles(cwd, { '.neraignore': 'robots\nrobots.txt/\nassets/robots.txt\n' })
-        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
         expect(warnings()).toHaveLength(1)
     })
 
@@ -198,14 +202,14 @@ describe('robotsAssets', () => {
         installTheme('@acme/theme-x', { 'assets/robots.txt': 'Sitemap: https://example.com/sitemap.xml\n' })
         writeFiles(cwd, { 'assets/robots.txt': 'User-agent: *\nDisallow:\n' })
         writeFiles(cwd, { '.neraignore': 'robots.txt\n' })
-        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
         expect(warnings()).toEqual([])
     })
 
     it('asks to un-ignore the site copy when the theme\'s robots.txt has no Sitemap line', () => {
         installTheme('@acme/theme-x', { 'assets/robots.txt': 'User-agent: *\nDisallow:\n' })
         writeFiles(cwd, { '.neraignore': 'robots.txt\n' })
-        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
         expect(warnings()).toEqual([
             '⚠️ plugin-sitemap: node_modules/@acme/theme-x/assets/robots.txt has no Sitemap line, ' +
                 'so crawlers reading it will not find the sitemap. ' +
@@ -216,20 +220,20 @@ describe('robotsAssets', () => {
 
     it('treats a robots.txt directory as no site file', () => {
         fs.mkdirSync(path.join(cwd, 'assets/robots.txt'), { recursive: true })
-        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir }))
+        expect(robotsAssets({ cwd, app: {}, sitemapUrl: SITEMAP_URL, cacheDir, warn }))
             .toEqual([{ from: path.join(cacheDir, 'robots.txt'), to: 'robots.txt' }])
     })
 
     it('never overrides a theme package\'s robots.txt (ROADMAP O4)', () => {
         installTheme('@acme/theme-x', { 'assets/robots.txt': 'Sitemap: https://example.com/sitemap.xml\n' })
-        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
         expect(fs.existsSync(path.join(cacheDir, 'robots.txt'))).toBe(false)
         expect(warnings()).toEqual([])
     })
 
     it('tells the site to copy a theme\'s robots.txt that has no Sitemap line', () => {
         installTheme('@acme/theme-x', { 'assets/robots.txt': 'User-agent: *\nDisallow:\n' })
-        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
         expect(warnings()).toEqual([
             '⚠️ plugin-sitemap: node_modules/@acme/theme-x/assets/robots.txt has no Sitemap line, ' +
                 'so crawlers reading it will not find the sitemap. ' +
@@ -240,16 +244,16 @@ describe('robotsAssets', () => {
     it('checks only the site\'s file when both the site and the theme ship one', () => {
         installTheme('@acme/theme-x', { 'assets/robots.txt': 'User-agent: *\nDisallow:\n' })
         writeFiles(cwd, { 'assets/robots.txt': 'Sitemap: https://example.com/sitemap.xml\n' })
-        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir })).toEqual([])
+        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir, warn })).toEqual([])
         expect(warnings()).toEqual([])
     })
 
     it('generates the file when the theme ships none or cannot be resolved', () => {
         installTheme('@acme/theme-x', { 'views/layout.pug': 'p' })
         const generated = [{ from: path.join(cacheDir, 'robots.txt'), to: 'robots.txt' }]
-        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir }))
+        expect(robotsAssets({ cwd, app: themeApp('@acme/theme-x'), sitemapUrl: SITEMAP_URL, cacheDir, warn }))
             .toEqual(generated)
-        expect(robotsAssets({ cwd, app: themeApp('@acme/missing'), sitemapUrl: SITEMAP_URL, cacheDir }))
+        expect(robotsAssets({ cwd, app: themeApp('@acme/missing'), sitemapUrl: SITEMAP_URL, cacheDir, warn }))
             .toEqual(generated)
         expect(warnings()).toEqual([])
     })

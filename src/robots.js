@@ -1,12 +1,11 @@
-// The `robots.txt` pointer to the sitemap (ROADMAP D6). Generated only when
+// The `robots.txt` pointer to the sitemap. Generated only when
 // neither the site nor its theme ships a `robots.txt`: such a file is
 // deliberate and is never overridden, only checked for a `Sitemap:` line. A
 // site file its `.neraignore` excludes never reaches `public/`, so it does
 // not count as shipped.
 import fs from 'node:fs'
 import path from 'node:path'
-import { createRequire } from 'node:module'
-import { warn } from './warn.js'
+import { requireFromSite } from '@nera-static/plugin-utils/packages'
 
 /** The file name, both in the site's assets folder and under `public/`. */
 export const ROBOTS_FILE = 'robots.txt'
@@ -33,7 +32,7 @@ export function siteRobotsPath({ cwd = process.cwd(), app } = {}) {
 /**
  * The theme's `robots.txt`, or `null` without a theme or when its root cannot
  * be found. Core copies theme assets first and plugin assets over them, so a
- * generated file would replace the theme's (ROADMAP O4). The root is found the
+ * generated file would replace the theme's. The root is found the
  * way core finds it: a package's `package.json` resolved from the site, not
  * from this plugin, or a local `./…` theme relative to the site root. Core has
  * already failed the build on a theme it cannot resolve, so a lookup failure
@@ -43,8 +42,7 @@ export function themeRobotsPath({ cwd = process.cwd(), app } = {}) {
     const theme = app?.theme
     if (theme?.package) {
         try {
-            const requireFromSite = createRequire(path.join(cwd, 'package.json'))
-            const root = path.dirname(requireFromSite.resolve(`${theme.package}/package.json`))
+            const root = path.dirname(requireFromSite(cwd).resolve(`${theme.package}/package.json`))
             return path.join(root, 'assets', ROBOTS_FILE)
         } catch {
             return null
@@ -94,10 +92,12 @@ const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() 
  * A site file excluded by `.neraignore` is skipped; the theme's never is,
  * since core copies theme assets unfiltered.
  *
- * @param {{ cwd?: string, app?: object, sitemapUrl: string, cacheDir: string }} options
+ * @param {{ cwd?: string, app?: object, sitemapUrl: string, cacheDir: string,
+ *   warn: (message: string) => void }} options `warn` receives the missing-line
+ *   warning (the plugin's logger)
  * @returns {{ from: string, to: string }[]}
  */
-export function robotsAssets({ cwd = process.cwd(), app, sitemapUrl, cacheDir }) {
+export function robotsAssets({ cwd = process.cwd(), app, sitemapUrl, cacheDir, warn }) {
     const site = siteRobotsPath({ cwd, app })
     const theme = themeRobotsPath({ cwd, app })
     const siteIgnored = isIgnored(readIgnoreList(cwd), site, path.dirname(site))

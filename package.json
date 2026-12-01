@@ -60,10 +60,8 @@
     },
     "nera-stan": {
         "skip": {
-            "nera/no-local-helper": "temporary while the stage-3 migration runs: Steps 3–4 replace the local copies with @nera-static/plugin-utils and remove this entry",
-            "nera/shared-logger": "temporary while the stage-3 migration runs: Steps 3–4 replace the local copies with @nera-static/plugin-utils and remove this entry",
-            "nera/no-copied-from": "temporary while the stage-3 migration runs: Steps 3–4 replace the local copies with @nera-static/plugin-utils and remove this entry",
-            "structure/plugin-tree": "temporary while the stage-3 migration runs: Steps 3–4 replace the local copies with @nera-static/plugin-utils and remove this entry",
+            "nera/no-local-helper": "temporary while the stage-3 migration runs: Step 4 replaces the local copies in src/ with @nera-static/plugin-utils and removes this entry",
+            "nera/no-copied-from": "temporary while the stage-3 migration runs: Step 4 drops the ROADMAP references left in src/sitemap.js and src/urls.js and removes this entry",
             "structure/readme-outline": "temporary while the stage-3 migration runs: Step 5 rewrites the README to the outline and removes this entry"
         }
     }

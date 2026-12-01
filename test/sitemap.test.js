@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAX_BYTES, MAX_URLS, buildSitemap, collectAlternates, isListed, pickLastmod, protocolLimitWarning, toLastmod } from '../src/sitemap.js'
 
 const ORIGIN = 'https://example.com'
-const page = (meta) => ({ content: '', meta: { layout: 'pages/default.pug', ...meta } })
+const pageData = (meta) => ({ content: '', meta: { layout: 'pages/default.pug', ...meta } })
 
 describe('toLastmod', () => {
     it('writes a Date at UTC midnight as YYYY-MM-DD', () => {
@@ -103,8 +103,8 @@ describe('isListed', () => {
 describe('buildSitemap', () => {
     it('writes the documented XML shape', () => {
         const xml = buildSitemap([
-            page({ href: '/blog/hello.html', date: new Date('2026-10-01T00:00:00Z') }),
-            page({ href: '/index.html' }),
+            pageData({ href: '/blog/hello.html', date: new Date('2026-10-01T00:00:00Z') }),
+            pageData({ href: '/index.html' }),
         ], { origin: ORIGIN })
 
         expect(xml).toBe([
@@ -131,23 +131,23 @@ describe('buildSitemap', () => {
     })
 
     it('prefixes the basePath', () => {
-        const xml = buildSitemap([page({ href: '/index.html' })], { origin: ORIGIN, basePath: '/docs' })
+        const xml = buildSitemap([pageData({ href: '/index.html' })], { origin: ORIGIN, basePath: '/docs' })
         expect(xml).toContain('<loc>https://example.com/docs/index.html</loc>')
     })
 
     it('escapes the URL: & and \' XML-escaped, <, > and " percent-encoded', () => {
-        const xml = buildSitemap([page({ href: '/a&b/<c>/\'d".html' })], { origin: ORIGIN })
+        const xml = buildSitemap([pageData({ href: '/a&b/<c>/\'d".html' })], { origin: ORIGIN })
         expect(xml).toContain('<loc>https://example.com/a&amp;b/%3Cc%3E/&apos;d%22.html</loc>')
     })
 
     it('leaves out unlisted pages and survives junk entries from other plugins', () => {
         const xml = buildSitemap([
-            page({ href: '/kept.html' }),
+            pageData({ href: '/kept.html' }),
             { meta: { href: '/no-layout.html' } },
-            page({ href: undefined }),
-            page({ href: '/opt-out.html', sitemap: false }),
-            page({ href: '/hidden.html', robots: 'noindex' }),
-            page({ href: '/drafts/x.html' }),
+            pageData({ href: undefined }),
+            pageData({ href: '/opt-out.html', sitemap: false }),
+            pageData({ href: '/hidden.html', robots: 'noindex' }),
+            pageData({ href: '/drafts/x.html' }),
             null,
             {},
         ], { origin: ORIGIN, exclude: ['/drafts/*'] })
@@ -158,8 +158,8 @@ describe('buildSitemap', () => {
 
     it('applies the site-wide robots default', () => {
         const xml = buildSitemap([
-            page({ href: '/a.html' }),
-            page({ href: '/b.html', robots: 'index' }),
+            pageData({ href: '/a.html' }),
+            pageData({ href: '/b.html', robots: 'index' }),
         ], { origin: ORIGIN, robots: 'noindex' })
 
         expect(xml).not.toContain('/a.html')
@@ -168,11 +168,11 @@ describe('buildSitemap', () => {
 
     it('sorts by href in plain string order and drops duplicates', () => {
         const pages = [
-            page({ href: '/de/index.html' }),
-            page({ href: '/b.html' }),
-            page({ href: '/B.html' }),
-            page({ href: '/index.html' }),
-            page({ href: '/b.html', lastmod: '2026-01-01' }),
+            pageData({ href: '/de/index.html' }),
+            pageData({ href: '/b.html' }),
+            pageData({ href: '/B.html' }),
+            pageData({ href: '/index.html' }),
+            pageData({ href: '/b.html', lastmod: '2026-01-01' }),
         ]
         const xml = buildSitemap(pages, { origin: ORIGIN })
         const locs = [...xml.matchAll(/<loc>(.*)<\/loc>/g)].map((m) => m[1].slice(ORIGIN.length))
@@ -184,9 +184,9 @@ describe('buildSitemap', () => {
 
     it('is byte-identical for the same pages in any input order', () => {
         const pages = [
-            page({ href: '/c.html', date: '2026-03-01' }),
-            page({ href: '/a.html', updatedAt: new Date('2026-01-01T12:00:00Z') }),
-            page({ href: '/de/b.html', lang: 'de' }),
+            pageData({ href: '/c.html', date: '2026-03-01' }),
+            pageData({ href: '/a.html', updatedAt: new Date('2026-01-01T12:00:00Z') }),
+            pageData({ href: '/de/b.html', lang: 'de' }),
         ]
         expect(buildSitemap([...pages].reverse(), { origin: ORIGIN }))
             .toBe(buildSitemap(pages, { origin: ORIGIN }))
@@ -194,8 +194,8 @@ describe('buildSitemap', () => {
 
     it('lists every language under its own URL, without hreflang when nothing pairs them', () => {
         const xml = buildSitemap([
-            page({ href: '/index.html', lang: 'en' }),
-            page({ href: '/de/index.html', lang: 'de' }),
+            pageData({ href: '/index.html', lang: 'en' }),
+            pageData({ href: '/de/index.html', lang: 'de' }),
         ], { origin: ORIGIN })
 
         expect(xml).toContain('<loc>https://example.com/index.html</loc>')
@@ -204,18 +204,18 @@ describe('buildSitemap', () => {
     })
 
     it('ignores createdAt for lastmod', () => {
-        const xml = buildSitemap([page({ href: '/a.html', createdAt: new Date() })], { origin: ORIGIN })
+        const xml = buildSitemap([pageData({ href: '/a.html', createdAt: new Date() })], { origin: ORIGIN })
         expect(xml).not.toContain('<lastmod>')
     })
 
     it('percent-encodes a <loc> before XML-escaping it', () => {
-        const xml = buildSitemap([page({ href: '/a&b c.html' }), page({ href: '/über.html' })], { origin: ORIGIN })
+        const xml = buildSitemap([pageData({ href: '/a&b c.html' }), pageData({ href: '/über.html' })], { origin: ORIGIN })
         expect(xml).toContain('<loc>https://example.com/a&amp;b%20c.html</loc>')
         expect(xml).toContain('<loc>https://example.com/%C3%BCber.html</loc>')
     })
 
     it('matches exclude patterns against the unencoded href', () => {
-        const xml = buildSitemap([page({ href: '/über uns/a.html' }), page({ href: '/b.html' })], {
+        const xml = buildSitemap([pageData({ href: '/über uns/a.html' }), pageData({ href: '/b.html' })], {
             origin: ORIGIN,
             exclude: ['/über uns/*'],
         })
@@ -229,16 +229,16 @@ describe('hreflang alternates', () => {
     const link = (hreflang, href) =>
         `        <xhtml:link rel="alternate" hreflang="${hreflang}" href="https://example.com${href}"/>`
     const trilingual = [
-        page({ href: '/about.html', lang: 'en', slug: 'about', date: '2026-10-01' }),
-        page({ href: '/de/about.html', lang: 'de', slug: 'about' }),
-        page({ href: '/es/about.html', lang: 'es', slug: 'about' }),
-        page({ href: '/imprint.html', lang: 'en', slug: 'imprint' }),
+        pageData({ href: '/about.html', lang: 'en', slug: 'about', date: '2026-10-01' }),
+        pageData({ href: '/de/about.html', lang: 'de', slug: 'about' }),
+        pageData({ href: '/es/about.html', lang: 'es', slug: 'about' }),
+        pageData({ href: '/imprint.html', lang: 'en', slug: 'imprint' }),
     ]
 
     it('leaves a monolingual site byte-identical, with no xhtml namespace', () => {
         const pages = [
-            page({ href: '/index.html', slug: 'home' }),
-            page({ href: '/about.html', slug: 'about' }),
+            pageData({ href: '/index.html', slug: 'home' }),
+            pageData({ href: '/about.html', slug: 'about' }),
         ]
         const xml = buildSitemap(pages, { origin: ORIGIN, lang: 'en' })
         expect(xml).toBe(buildSitemap(pages, { origin: ORIGIN, alternates: false }))
@@ -283,10 +283,10 @@ describe('hreflang alternates', () => {
 
     it('never points at an excluded, noindex or layout-less translation', () => {
         const xml = buildSitemap([
-            page({ href: '/a.html', lang: 'en', slug: 'a' }),
-            page({ href: '/de/a.html', lang: 'de', slug: 'a' }),
-            page({ href: '/es/a.html', lang: 'es', slug: 'a' }),
-            page({ href: '/fr/a.html', lang: 'fr', slug: 'a', robots: 'noindex' }),
+            pageData({ href: '/a.html', lang: 'en', slug: 'a' }),
+            pageData({ href: '/de/a.html', lang: 'de', slug: 'a' }),
+            pageData({ href: '/es/a.html', lang: 'es', slug: 'a' }),
+            pageData({ href: '/fr/a.html', lang: 'fr', slug: 'a', robots: 'noindex' }),
             { content: '', meta: { href: '/it/a.html', lang: 'it', slug: 'a' } },
         ], { origin: ORIGIN, exclude: ['/es/*'] })
 
@@ -297,10 +297,10 @@ describe('hreflang alternates', () => {
 
     it('uses the site lang for pages without one and skips pages without an identifier', () => {
         const xml = buildSitemap([
-            page({ href: '/a.html', slug: 'a' }),
-            page({ href: '/de/a.html', lang: 'de', slug: 'a' }),
-            page({ href: '/b.html', lang: 'en' }),
-            page({ href: '/de/b.html', lang: 'de' }),
+            pageData({ href: '/a.html', slug: 'a' }),
+            pageData({ href: '/de/a.html', lang: 'de', slug: 'a' }),
+            pageData({ href: '/b.html', lang: 'en' }),
+            pageData({ href: '/de/b.html', lang: 'de' }),
         ], { origin: ORIGIN, lang: 'en' })
 
         expect(xml).toContain(link('en', '/a.html'))
@@ -309,9 +309,9 @@ describe('hreflang alternates', () => {
 
     it('keeps the first page per language in href order', () => {
         const pages = [
-            page({ href: '/b.html', lang: 'en', slug: 'x' }),
-            page({ href: '/a.html', lang: 'en', slug: 'x' }),
-            page({ href: '/de/x.html', lang: 'de', slug: 'x' }),
+            pageData({ href: '/b.html', lang: 'en', slug: 'x' }),
+            pageData({ href: '/a.html', lang: 'en', slug: 'x' }),
+            pageData({ href: '/de/x.html', lang: 'de', slug: 'x' }),
         ]
         const xml = buildSitemap(pages, { origin: ORIGIN })
         expect(xml).toContain(link('en', '/a.html'))
@@ -391,9 +391,9 @@ describe('hreflang alternates', () => {
 
         it('reaches buildSitemap\'s onWarning and leaves the output unchanged', () => {
             const pages = [
-                page({ href: '/b.html', lang: 'en', slug: 'x' }),
-                page({ href: '/a.html', lang: 'en', slug: 'x' }),
-                page({ href: '/de/x.html', lang: 'de', slug: 'x' }),
+                pageData({ href: '/b.html', lang: 'en', slug: 'x' }),
+                pageData({ href: '/a.html', lang: 'en', slug: 'x' }),
+                pageData({ href: '/de/x.html', lang: 'de', slug: 'x' }),
             ]
             const warnings = []
             const xml = buildSitemap(pages, { origin: ORIGIN, onWarning: (m) => warnings.push(m) })
@@ -404,8 +404,8 @@ describe('hreflang alternates', () => {
 
     it('pairs by the configured identifier', () => {
         const xml = buildSitemap([
-            page({ href: '/a.html', lang: 'en', key: 1 }),
-            page({ href: '/de/a.html', lang: 'de', key: 1, slug: 'other' }),
+            pageData({ href: '/a.html', lang: 'en', key: 1 }),
+            pageData({ href: '/de/a.html', lang: 'de', key: 1, slug: 'other' }),
         ], { origin: ORIGIN, identifier: 'key' })
         expect(xml).toContain(link('de', '/de/a.html'))
     })
@@ -419,10 +419,10 @@ describe('hreflang alternates', () => {
         const alternateLinks = (pairs) =>
             pairs.map(([hreflang, href]) => ({ href: `${ORIGIN}${href}`, hreflang, rel: 'alternate' }))
         const xml = buildSitemap([
-            page({ href: '/über.html', lang: 'en', alternateLinks: alternateLinks([['de', '/de/über.html']]) }),
-            page({ href: '/de/über.html', lang: 'de', alternateLinks: alternateLinks([['en', '/über.html'], ['es', '/es/gone.html']]) }),
-            page({ href: '/x.html', lang: 'en', slug: 's', alternateLinks: [] }),
-            page({ href: '/de/x.html', lang: 'de', slug: 's', alternateLinks: [] }),
+            pageData({ href: '/über.html', lang: 'en', alternateLinks: alternateLinks([['de', '/de/über.html']]) }),
+            pageData({ href: '/de/über.html', lang: 'de', alternateLinks: alternateLinks([['en', '/über.html'], ['es', '/es/gone.html']]) }),
+            pageData({ href: '/x.html', lang: 'en', slug: 's', alternateLinks: [] }),
+            pageData({ href: '/de/x.html', lang: 'de', slug: 's', alternateLinks: [] }),
         ], { origin: ORIGIN, basePath: '/docs' })
 
         expect(xml).toContain(
@@ -463,7 +463,7 @@ describe('hreflang alternates', () => {
 
 describe('protocolLimitWarning', () => {
     it('is null within both caps', () => {
-        expect(protocolLimitWarning(buildSitemap([page({ href: '/a.html' })], { origin: ORIGIN }))).toBeNull()
+        expect(protocolLimitWarning(buildSitemap([pageData({ href: '/a.html' })], { origin: ORIGIN }))).toBeNull()
         expect(protocolLimitWarning('<url>'.repeat(MAX_URLS))).toBeNull()
     })
 

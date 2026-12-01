@@ -18,7 +18,7 @@ export const MAX_BYTES = 50 * 1024 * 1024
 const W3C_DATETIME = new RegExp(
     '^\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01])' +
     '(T([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d(\\.\\d+)?)?' +
-    '(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d))?)?)?$'
+    '(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d))?)?)?$',
 )
 
 // Frontmatter keys tried for <lastmod>, in order. `createdAt` is left out
@@ -100,7 +100,7 @@ function pairByIdentifier(listed, identifier, langOf, onWarning) {
             onWarning(
                 `${hrefs.length} pages share ${identifier} "${key}" in language "${lang}": ` +
                     `${hrefs.join(', ')}. The hreflang alternates use ${hrefs[0]} for ` +
-                    `"${lang}"; give the others their own ${identifier}.`
+                    `"${lang}"; give the others their own ${identifier}.`,
             )
         }
     }
@@ -229,7 +229,7 @@ export function buildSitemap(pagesData, {
         for (const alternate of alternatesOf.get(href) || []) {
             body.push(
                 '        <xhtml:link rel="alternate" ' +
-                    `hreflang="${escapeXml(alternate.hreflang)}" href="${url(alternate.href)}"/>`
+                    `hreflang="${escapeXml(alternate.hreflang)}" href="${url(alternate.href)}"/>`,
             )
         }
         body.push('    </url>')

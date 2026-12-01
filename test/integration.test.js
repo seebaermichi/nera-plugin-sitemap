@@ -1,6 +1,6 @@
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath, pathToFileURL } from 'url'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { build, tempDir, write } from './helpers.js'
 
@@ -124,7 +124,7 @@ describe('a site deployed under base_path', () => {
 
     it('points robots.txt at the configured output under base_path', () => {
         expect(read(root, 'robots.txt')).toBe(
-            'User-agent: *\nAllow: /\n\nSitemap: https://example.org/sub/seo/map.xml\n'
+            'User-agent: *\nAllow: /\n\nSitemap: https://example.org/sub/seo/map.xml\n',
         )
         expect(fs.existsSync(path.join(root, 'public', 'sitemap.xml'))).toBe(false)
     })

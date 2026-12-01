@@ -3,9 +3,9 @@
 // deliberate and is never overridden, only checked for a `Sitemap:` line. A
 // site file its `.neraignore` excludes never reaches `public/`, so it does
 // not count as shipped.
-import fs from 'fs'
-import path from 'path'
-import { createRequire } from 'module'
+import fs from 'node:fs'
+import path from 'node:path'
+import { createRequire } from 'node:module'
 import { warn } from './warn.js'
 
 /** The file name, both in the site's assets folder and under `public/`. */
@@ -112,7 +112,7 @@ export function robotsAssets({ cwd = process.cwd(), app, sitemapUrl, cacheDir })
                 : `Copy it to ${path.relative(cwd, site)}${unignore} and add: Sitemap: ${sitemapUrl}`
             warn(
                 `${path.relative(cwd, own)} has no Sitemap line, so crawlers ` +
-                    `reading it will not find the sitemap. ${fix}`
+                    `reading it will not find the sitemap. ${fix}`,
             )
         }
         return []

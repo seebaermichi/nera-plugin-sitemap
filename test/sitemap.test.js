@@ -126,7 +126,7 @@ describe('buildSitemap', () => {
         expect(buildSitemap([], { origin: ORIGIN })).toBe(
             '<?xml version="1.0" encoding="UTF-8"?>\n' +
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-            '</urlset>\n'
+            '</urlset>\n',
         )
     })
 
@@ -426,10 +426,10 @@ describe('hreflang alternates', () => {
         ], { origin: ORIGIN, basePath: '/docs' })
 
         expect(xml).toContain(
-            '        <xhtml:link rel="alternate" hreflang="de" href="https://example.com/docs/de/%C3%BCber.html"/>'
+            '        <xhtml:link rel="alternate" hreflang="de" href="https://example.com/docs/de/%C3%BCber.html"/>',
         )
         expect(xml).toContain(
-            '        <xhtml:link rel="alternate" hreflang="en" href="https://example.com/docs/%C3%BCber.html"/>'
+            '        <xhtml:link rel="alternate" hreflang="en" href="https://example.com/docs/%C3%BCber.html"/>',
         )
         expect(xml).not.toContain('gone.html')
         // canonical-links ran, so its (empty) pairing wins over the slug

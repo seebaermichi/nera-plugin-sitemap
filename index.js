@@ -6,8 +6,8 @@
 // theme ships one, a `robots.txt` pointing at it) to `.nera-cache/sitemap/` and
 // hands both to core to copy into `public/`. See ROADMAP.md for the
 // decisions (D1–D7) behind each step.
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { loadConfig, resolveOrigin } from './src/config.js'
 import { assertCoreVersion, coreVersion } from './src/guard.js'
 import { robotsAssets } from './src/robots.js'
@@ -18,7 +18,7 @@ import { warn } from './src/warn.js'
 /** The plugin's cache folder, relative to the site root (D1). */
 export const CACHE_DIR = path.join('.nera-cache', 'sitemap')
 
-export function getAppData({ app }) {
+export function getAppData({ app = {} } = {}) {
     assertCoreVersion(coreVersion(process.cwd()))
     return app
 }
@@ -30,7 +30,7 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
     if (!origin) {
         warn(
             'no site origin, so no sitemap was written. Set `origin` in ' +
-                'config/app.yaml (or `app_origin` in config/canonical-links.yaml).'
+                'config/app.yaml (or `app_origin` in config/canonical-links.yaml).',
         )
         return []
     }

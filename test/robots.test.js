@@ -1,5 +1,5 @@
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
     hasSitemapLine,
@@ -161,7 +161,7 @@ describe('robotsAssets', () => {
         expect(warn).toHaveBeenCalledTimes(1)
         expect(warn).toHaveBeenCalledWith(
             '⚠️ plugin-sitemap: assets/robots.txt has no Sitemap line, so crawlers reading it ' +
-                'will not find the sitemap. Add: Sitemap: https://example.com/sitemap.xml'
+                'will not find the sitemap. Add: Sitemap: https://example.com/sitemap.xml',
         )
     })
 
@@ -216,7 +216,7 @@ describe('robotsAssets', () => {
             '⚠️ plugin-sitemap: node_modules/@acme/theme-x/assets/robots.txt has no Sitemap line, ' +
                 'so crawlers reading it will not find the sitemap. ' +
                 'Copy it to assets/robots.txt (and remove it from .neraignore) and add: ' +
-                'Sitemap: https://example.com/sitemap.xml'
+                'Sitemap: https://example.com/sitemap.xml',
         )
     })
 
@@ -240,7 +240,7 @@ describe('robotsAssets', () => {
         expect(warn).toHaveBeenCalledWith(
             '⚠️ plugin-sitemap: node_modules/@acme/theme-x/assets/robots.txt has no Sitemap line, ' +
                 'so crawlers reading it will not find the sitemap. ' +
-                'Copy it to assets/robots.txt and add: Sitemap: https://example.com/sitemap.xml'
+                'Copy it to assets/robots.txt and add: Sitemap: https://example.com/sitemap.xml',
         )
     })
 

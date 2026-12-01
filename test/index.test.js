@@ -1,5 +1,5 @@
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as plugin from '../index.js'
 import { tempDir, write } from './helpers.js'
@@ -117,7 +117,8 @@ describe('getAssets', () => {
     it('warns once and returns [] without an origin, writing nothing', () => {
         expect(plugin.getAssets({ app: {}, pagesData: [page('/index.html')] })).toEqual([])
         expect(warn).toHaveBeenCalledTimes(1)
-        expect(warn.mock.calls[0][0]).toMatch(/plugin-sitemap: no site origin.*config\/app\.yaml.*canonical-links\.yaml/)
+        expect(warn.mock.calls[0][0])
+            .toMatch(/plugin-sitemap: no site origin.*config\/app\.yaml.*canonical-links\.yaml/)
         expect(fs.existsSync(path.join(cwd, '.nera-cache'))).toBe(false)
     })
 
@@ -136,7 +137,8 @@ describe('getAssets', () => {
         })
         expect(entries.map((entry) => entry.to)).toEqual(['sitemap.xml'])
         expect(warn).toHaveBeenCalledTimes(1)
-        expect(warn.mock.calls[0][0]).toMatch(/theme\/assets\/robots\.txt has no Sitemap line.*Add: Sitemap: https:\/\/example\.com\/sub\/sitemap\.xml$/)
+        expect(warn.mock.calls[0][0]).toMatch(/theme\/assets\/robots\.txt has no Sitemap line/)
+        expect(warn.mock.calls[0][0]).toMatch(/Add: Sitemap: https:\/\/example\.com\/sub\/sitemap\.xml$/)
     })
 
     it('writes no robots.txt without an origin', () => {

@@ -1,4 +1,4 @@
-import path from 'path'
+import path from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { getConfig } from '@nera-static/plugin-utils'
 import { defaults, loadConfig, normalizeConfig, resolveOrigin, safeOutput } from '../src/config.js'
@@ -70,7 +70,7 @@ describe('normalizeConfig', () => {
             expect(normalizeConfig({ output }).output).toBe('sitemap.xml')
         }
         expect(warn).toHaveBeenCalledWith(
-            '⚠️ plugin-sitemap: config/sitemap.yaml: invalid output "../sitemap.xml", using "sitemap.xml"'
+            '⚠️ plugin-sitemap: config/sitemap.yaml: invalid output "../sitemap.xml", using "sitemap.xml"',
         )
     })
 
@@ -79,7 +79,7 @@ describe('normalizeConfig', () => {
             expect(normalizeConfig({ output }).output).toBe('sitemap.xml')
         }
         expect(warn).toHaveBeenCalledWith(
-            '⚠️ plugin-sitemap: config/sitemap.yaml: invalid output "robots.txt", using "sitemap.xml"'
+            '⚠️ plugin-sitemap: config/sitemap.yaml: invalid output "robots.txt", using "sitemap.xml"',
         )
         expect(normalizeConfig({ output: 'seo/robots.txt' }).output).toBe('seo/robots.txt')
     })
@@ -89,7 +89,7 @@ describe('normalizeConfig', () => {
         expect(warn).not.toHaveBeenCalled()
         expect(normalizeConfig({ exclude: ['/a', 3, '', null, '/b'] }).exclude).toEqual(['/a', '/b'])
         expect(warn).toHaveBeenCalledWith(
-            '⚠️ plugin-sitemap: config/sitemap.yaml: ignoring exclude entries that are not non-empty strings'
+            '⚠️ plugin-sitemap: config/sitemap.yaml: ignoring exclude entries that are not non-empty strings',
         )
     })
 
@@ -123,7 +123,7 @@ describe('normalizeConfig', () => {
     it('warns about unknown keys and a non-mapping top level', () => {
         expect(normalizeConfig({ changefreq: 'daily' })).toEqual(defaults())
         expect(warn).toHaveBeenCalledWith(
-            '⚠️ plugin-sitemap: config/sitemap.yaml: ignoring unknown key "changefreq"'
+            '⚠️ plugin-sitemap: config/sitemap.yaml: ignoring unknown key "changefreq"',
         )
         expect(normalizeConfig(['x'])).toEqual(defaults())
         expect(normalizeConfig('x')).toEqual(defaults())

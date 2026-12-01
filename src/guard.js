@@ -1,5 +1,5 @@
-import { createRequire } from 'module'
-import path from 'path'
+import { createRequire } from 'node:module'
+import path from 'node:path'
 
 // D1 runtime safety net, copied from plugin-code-blocks (its D7). The sitemap
 // reaches `public/` only through `getAssets`, which core calls from 4.13.0 on.
@@ -61,6 +61,6 @@ export function assertCoreVersion(version) {
     throw new Error(
         `plugin-sitemap: @nera-static/core ${version} is too old; the sitemap ` +
             `needs >= ${REQUIRED_CORE} (the getAssets hook). ` +
-            'Update with `npm update @nera-static/nera` (or `@nera-static/core`).'
+            'Update with `npm update @nera-static/nera` (or `@nera-static/core`).',
     )
 }

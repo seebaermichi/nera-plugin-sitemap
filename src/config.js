@@ -27,6 +27,7 @@ const DEFAULTS = Object.freeze({
     robots: true,
     alternates: 'auto',
     alternates_identifier: 'slug',
+    lastmod_from_git: false,
 })
 
 /**
@@ -81,6 +82,9 @@ const READERS = {
     robots: (value) => value !== false,
     alternates: readAlternates,
     alternates_identifier: readIdentifier,
+    // Opt-in: only `true` or `false`; anything else warns and git stays out.
+    lastmod_from_git: (value, current, reader) =>
+        (typeof value === 'boolean' ? value : reader.bad('lastmod_from_git', value, current)),
 }
 
 /** The full default config, a fresh copy on every call. */
@@ -95,7 +99,7 @@ export function defaults() {
  * @param {unknown} raw the parsed file (`{}` when it is missing)
  * @param {{ warn?: (message: string) => void }} [options] where warnings go
  * @returns {{ output: string, exclude: string[], robots: boolean,
- *   alternates: 'auto' | false, alternates_identifier: string }}
+ *   alternates: 'auto' | false, alternates_identifier: string, lastmod_from_git: boolean }}
  */
 export function normalizeConfig(raw, { warn } = {}) {
     return createConfigReader({ file: CONFIG_FILE, defaults: DEFAULTS, readers: READERS, warn }).normalize(raw)

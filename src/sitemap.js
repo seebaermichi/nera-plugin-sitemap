@@ -10,6 +10,7 @@ import { isNoindex, isRenderedPage } from '@nera-static/plugin-utils/pages'
 import { byString } from '@nera-static/plugin-utils/sort'
 import { joinUrl, publicHref } from '@nera-static/plugin-utils/urls'
 import { isText, textOr } from '@nera-static/plugin-utils/values'
+import { gitDateOf } from './git.js'
 
 const NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
@@ -28,18 +29,24 @@ const pageUrl = (href, { origin, basePath, shortIndexUrls }) =>
 
 /**
  * A page's `<lastmod>` in W3C Datetime form (UTC), or null: its updated
- * date (`updated`, `updatedAt`, `lastmod`, `dateModified`), else its
- * published date (`date`, `datePublished`, `published`). `createdAt` is
+ * date (`updated`, `updatedAt`, `lastmod`, `dateModified`), else, with
+ * `gitDates` (the opt-in `lastmod_from_git`), the date of the last commit
+ * that touched its source file, else its published date (`date`,
+ * `datePublished`, `published`). Git comes before the published date: a post
+ * edited later would otherwise keep its publication date. `createdAt` is
  * never read: core fills it from the file's birth time, which CI stamps the
  * same for every file. A value that is not a real date (`2026-02-30`,
  * `soon`) is skipped with a warning and the next key is tried.
  *
  * @param {object} meta the page's `meta`
- * @param {{ warn?: (message: string) => void }} [options]
+ * @param {{ warn?: (message: string) => void, gitDates?: Map<string, Date> }} [options]
+ *   `gitDates` from `readGitDates`; without it git plays no part
  * @returns {string | null} e.g. `'2026-10-01'` or `'2026-10-01T07:30:00Z'`
  */
-export function pickLastmod(meta, { warn = () => {} } = {}) {
-    const date = pageDate(meta, 'updated', { warn }) ?? pageDate(meta, 'published', { warn })
+export function pickLastmod(meta, { warn = () => {}, gitDates } = {}) {
+    const date = pageDate(meta, 'updated', { warn })
+        ?? gitDateOf(meta, gitDates)
+        ?? pageDate(meta, 'published', { warn })
     return formatW3C(date)
 }
 
@@ -185,6 +192,7 @@ export function collectAlternates(listed, {
  * @param {Array<{ meta: object }>} pagesData core's page data
  * @param {{ origin: string, basePath?: string, shortIndexUrls?: unknown, robots?: string,
  *   exclude?: string[], lang?: string, alternates?: 'auto' | false, identifier?: string,
+ *   gitDates?: Map<string, Date>,
  *   onWarning?: (message: string) => void }} options
  *   `origin` already trimmed (`resolveOrigin`), `shortIndexUrls` the site's
  *   `short_index_urls` (only `true` writes `/` for `/index.html`), `robots` and `lang` the
@@ -202,6 +210,7 @@ export function buildSitemap(pagesData, {
     lang,
     alternates = 'auto',
     identifier = 'slug',
+    gitDates,
     onWarning = () => {},
 }) {
     const byHref = new Map()
@@ -221,7 +230,7 @@ export function buildSitemap(pagesData, {
     for (const [href, meta] of listed) {
         body.push('    <url>')
         body.push(`        <loc>${url(href)}</loc>`)
-        const lastmod = pickLastmod(meta, { warn: onWarning })
+        const lastmod = pickLastmod(meta, { warn: onWarning, gitDates })
         if (lastmod) body.push(`        <lastmod>${lastmod}</lastmod>`)
         for (const alternate of alternatesOf.get(href) || []) {
             body.push(

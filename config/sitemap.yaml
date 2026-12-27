@@ -23,3 +23,10 @@ alternates: auto
 # The frontmatter key that pairs translations when
 # @nera-static/plugin-canonical-links has not paired them already.
 alternates_identifier: slug
+
+# <lastmod> from git: with true, a page without an `updated` date gets the
+# date of the last commit that changed its source file, ahead of its
+# publication date. Needs the full git history where the site is built
+# (actions/checkout with fetch-depth: 0); in a shallow clone, or without git,
+# the plugin warns once and uses no git date.
+lastmod_from_git: false

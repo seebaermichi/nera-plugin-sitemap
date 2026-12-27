@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect, beforeAll } from 'vitest'
@@ -234,6 +235,33 @@ describe('a bilingual site with two pages sharing a slug in one language', () =>
         expect(xml).toContain('<loc>https://example.com/about.html</loc>')
         expect(xml).toContain('hreflang="en" href="https://example.com/about-old.html"')
         expect(xml).not.toContain('hreflang="en" href="https://example.com/about.html"')
+    })
+})
+
+describe('a site in a git repository with lastmod_from_git: true', () => {
+    let root
+    let warnings
+
+    beforeAll(async () => {
+        root = makeSitemapSite({ 'config/sitemap.yaml': 'lastmod_from_git: true\n' })
+        const git = (args, date) => execFileSync(
+            'git',
+            ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
+            { cwd: root, stdio: 'ignore', env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } },
+        )
+        git(['init', '-q', '-b', 'main'], '2026-11-02T00:00:00Z')
+        git(['add', '-A'], '2026-11-02T00:00:00Z')
+        git(['commit', '-q', '-m', 'site'], '2026-11-02T00:00:00Z')
+        warnings = (await buildSite(root)).warnings
+    }, 60_000)
+
+    it('dates a page without an updated date by its last commit, ahead of its publication date', () => {
+        expect(warnings).toEqual([])
+        expect(readPublic(root, 'sitemap.xml')).toBe(
+            SITEMAP
+                .replace('impressum.html</loc>', 'impressum.html</loc>\n        <lastmod>2026-11-02</lastmod>')
+                .replace('<lastmod>2026-10-01</lastmod>', '<lastmod>2026-11-02</lastmod>'),
+        )
     })
 })
 

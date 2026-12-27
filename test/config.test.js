@@ -28,7 +28,19 @@ describe('normalizeConfig', () => {
             robots: true,
             alternates: 'auto',
             alternates_identifier: 'slug',
+            lastmod_from_git: false,
         })
+    })
+
+    it('reads lastmod_from_git as true or false and warns about anything else', () => {
+        expect(normalize({ lastmod_from_git: true }).lastmod_from_git).toBe(true)
+        expect(normalize({ lastmod_from_git: false }).lastmod_from_git).toBe(false)
+        expect(warnings()).toEqual([])
+        for (const value of ['true', 'yes', 1, ['x']]) {
+            expect(normalize({ lastmod_from_git: value }).lastmod_from_git).toBe(false)
+        }
+        expect(warnings()).toHaveLength(4)
+        expect(warnings()[0]).toBe('⚠️ plugin-sitemap: config/sitemap.yaml: invalid lastmod_from_git "true", using false')
     })
 
     it('accepts valid values', () => {
@@ -38,12 +50,14 @@ describe('normalizeConfig', () => {
             robots: false,
             alternates: false,
             alternates_identifier: 'translation_key',
+            lastmod_from_git: true,
         })).toEqual({
             output: 'seo/map.xml',
             exclude: ['/drafts/*', '/404.html'],
             robots: false,
             alternates: false,
             alternates_identifier: 'translation_key',
+            lastmod_from_git: true,
         })
         expect(warnings()).toEqual([])
     })

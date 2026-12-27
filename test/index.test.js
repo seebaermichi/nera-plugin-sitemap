@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -75,6 +76,108 @@ describe('getAssets', () => {
             '',
         ].join('\n'))
         expect(warnings()).toEqual([])
+    })
+
+    describe('with lastmod_from_git', () => {
+        const git = (args, date) => execFileSync(
+            'git',
+            ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
+            { cwd, stdio: 'ignore', env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } },
+        )
+        const sitePages = () => [
+            pageData('/edited.html', { date: '2021-01-19' }),
+            pageData('/authored.html', { date: '2021-01-19', updated: '2026-12-25' }),
+            pageData('/imprint.html'),
+            pageData('/tags/nera.html'),
+            pageData('/tags/dated.html', { date: '2026-10-01' }),
+        ]
+        const lastmods = () => Object.fromEntries(
+            [...fs.readFileSync(path.join(cwd, '.nera-cache/sitemap/sitemap.xml'), 'utf-8')
+                .matchAll(/<loc>https:\/\/example\.com(.*?)<\/loc>(?:\s*<lastmod>(.*?)<\/lastmod>)?/g)]
+                .map(([, href, lastmod]) => [href, lastmod ?? null]),
+        )
+        const commitPages = (folder = 'pages') => {
+            writeFiles(cwd, {
+                [`${folder}/edited.md`]: 'a',
+                [`${folder}/authored.md`]: 'b',
+                [`${folder}/imprint.md`]: 'c',
+            })
+            git(['init', '-q', '-b', 'main'], '2026-10-09T00:00:00Z')
+            git(['add', '-A'], '2026-10-09T00:00:00Z')
+            git(['commit', '-q', '-m', 'one'], '2026-10-09T00:00:00Z')
+            writeFiles(cwd, { [`${folder}/edited.md`]: 'a2' })
+            git(['commit', '-q', '-am', 'two'], '2026-12-24T08:15:00Z')
+        }
+
+        it('puts the last commit between the authored change date and the publication date', () => {
+            writeFiles(cwd, { 'config/sitemap.yaml': 'lastmod_from_git: true\n' })
+            commitPages()
+
+            plugin.getAssets({ app: { origin: 'https://example.com' }, pagesData: sitePages() })
+
+            expect(lastmods()).toEqual({
+                '/authored.html': '2026-12-25',
+                '/edited.html': '2026-12-24T08:15:00Z',
+                '/imprint.html': '2026-10-09',
+                '/tags/dated.html': '2026-10-01',
+                '/tags/nera.html': null,
+            })
+            expect(warnings()).toEqual([])
+        })
+
+        it('reads the folder folders.pages names', () => {
+            writeFiles(cwd, { 'config/sitemap.yaml': 'lastmod_from_git: true\n' })
+            commitPages('content')
+
+            plugin.getAssets({ app: { origin: 'https://example.com', folders: { pages: './content' } }, pagesData: sitePages() })
+
+            expect(lastmods()['/edited.html']).toBe('2026-12-24T08:15:00Z')
+            expect(warnings()).toEqual([])
+        })
+
+        it('does not ask git without the key: the same sitemap in a repository as outside one', () => {
+            plugin.getAssets({ app: { origin: 'https://example.com' }, pagesData: sitePages() })
+            const outside = lastmods()
+            commitPages()
+
+            plugin.getAssets({ app: { origin: 'https://example.com' }, pagesData: sitePages() })
+
+            expect(lastmods()).toEqual(outside)
+            expect(outside).toEqual({
+                '/authored.html': '2026-12-25',
+                '/edited.html': '2021-01-19',
+                '/imprint.html': null,
+                '/tags/dated.html': '2026-10-01',
+                '/tags/nera.html': null,
+            })
+            expect(warnings()).toEqual([])
+        })
+
+        it('warns once and keeps the frontmatter dates where git has no history', () => {
+            writeFiles(cwd, { 'config/sitemap.yaml': 'lastmod_from_git: true\n', 'pages/edited.md': 'a' })
+            const ceiling = process.env.GIT_CEILING_DIRECTORIES
+            process.env.GIT_CEILING_DIRECTORIES = path.dirname(cwd)
+            try {
+                plugin.getAssets({ app: { origin: 'https://example.com' }, pagesData: sitePages() })
+            } finally {
+                if (ceiling === undefined) delete process.env.GIT_CEILING_DIRECTORIES
+                else process.env.GIT_CEILING_DIRECTORIES = ceiling
+            }
+
+            expect(lastmods()['/edited.html']).toBe('2021-01-19')
+            expect(warnings()).toHaveLength(1)
+            expect(warnings()[0]).toMatch(/^⚠️ plugin-sitemap: lastmod_from_git: git gave no history for pages/)
+        })
+
+        it('warns about an invalid value and uses the default', () => {
+            writeFiles(cwd, { 'config/sitemap.yaml': 'lastmod_from_git: "yes"\n' })
+            commitPages()
+
+            plugin.getAssets({ app: { origin: 'https://example.com' }, pagesData: sitePages() })
+
+            expect(lastmods()['/edited.html']).toBe('2021-01-19')
+            expect(warnings()).toEqual(['⚠️ plugin-sitemap: config/sitemap.yaml: invalid lastmod_from_git "yes", using false'])
+        })
     })
 
     it('works without any config file (all defaults)', () => {

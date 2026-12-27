@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-27
+
+### Added
+
+-   `lastmod_from_git: true` in `config/sitemap.yaml` takes `<lastmod>` from the last git commit that changed the page's source file, for a page without an authored last change. The order is `updated` (and `updatedAt`, `lastmod`, `dateModified`), then git, then the publication date, so a post edited later is no longer listed with the day it was published, and a page without any date gets one. It needs the full git history where the site is built (`fetch-depth: 0` with `actions/checkout`): in a shallow clone, without git or outside a repository the plugin prints one warning and uses no git date, and the build goes on. Off by default; without the key the sitemap is unchanged and git is not called.
+
 ## [1.3.0] - 2026-12-27
 
 ### Added

@@ -13,7 +13,7 @@ A plugin for the [Nera](https://github.com/seebaermichi/nera) static site genera
 
 - One `sitemap.xml` built from the final page list, including pages other plugins generate (e.g. tag overview pages)
 - Absolute, percent-encoded and XML-escaped URLs that honour `base_path`
-- `<lastmod>` from the page's frontmatter (its last change, else its publication date), never from file dates
+- `<lastmod>` from the page's frontmatter (its last change, else its publication date), never from file dates; on request from the last git commit that changed the page
 - Pages leave the sitemap with `sitemap: false`, a `noindex` robots value, or an `exclude` pattern
 - `hreflang` alternates for every page that exists in more than one language
 - A `robots.txt` pointer to the sitemap, unless your site or its theme ships its own `robots.txt`
@@ -80,6 +80,10 @@ alternates: auto
 # The frontmatter key that pairs translations when
 # @nera-static/plugin-canonical-links has not paired them already.
 alternates_identifier: slug
+
+# <lastmod> from the last git commit that changed a page, ahead of its
+# publication date. Needs the full git history where the site is built.
+lastmod_from_git: false
 ```
 
 | Key | Type | Default | Invalid value |
@@ -89,6 +93,7 @@ alternates_identifier: slug
 | `robots` | boolean | `true` | anything but `false` counts as `true` |
 | `alternates` | `auto` or `false` | `auto` | `true` counts as `auto`; any other value → warning, default used |
 | `alternates_identifier` | string | `slug` | not a non-empty string → warning, default used |
+| `lastmod_from_git` | boolean | `false` | anything but `true` or `false` → warning, default used; see [`lastmod` from git](#lastmod-from-git) |
 
 An unknown key prints a warning and is ignored.
 
@@ -141,7 +146,7 @@ short_index_urls: true
 
 It applies to `<loc>` and to the `hreflang` alternates. Only `true` turns it on. The files in `public/`, the links in your pages and the order of the sitemap entries do not change, and `exclude` patterns still match the page's path with `/index.html`.
 
-`@nera-static/plugin-canonical-links` up to 2.3.0 does not read the key: its canonical links keep `/index.html` while the sitemap says `/`. The sitemap's alternates are complete either way.
+`@nera-static/plugin-canonical-links` reads the same key from 2.4.0 on. An older one keeps `/index.html` in its canonical links while the sitemap says `/`; update it. The sitemap's alternates are complete either way.
 
 ## `lastmod`
 
@@ -169,6 +174,37 @@ updated: 2026-10-08T09:30:00Z
 YAML itself turns an unquoted impossible day into the next valid one (`2026-02-30` is read as 2 March) before the plugin sees it; quote a date to have it checked.
 
 `createdAt` is **never** used: Nera fills it from the file's creation time when the frontmatter has none, and on CI every file is created at the same moment. A page that only sets `createdAt:` gets no `<lastmod>`; add `date:` or `updated:`.
+
+### `lastmod` from git
+
+If you do not keep `updated:` by hand, the plugin can take the last change from git. It is off by default; turn it on in `config/sitemap.yaml`:
+
+```yaml
+lastmod_from_git: true
+```
+
+The order is then:
+
+1. an authored last change: `updated`, `updatedAt`, `lastmod`, `dateModified`;
+2. the date of the last commit that changed the page's source file (`pages/blog/hello.md` for `/blog/hello.html`);
+3. an authored publication date: `date`, `datePublished`, `published`;
+4. none.
+
+Git comes before the publication date on purpose: a post from 2021 that you edited last week is listed with last week's date, and a page without any date in its frontmatter, such as an imprint, gets one. `updated:` still wins, so you can set a date by hand.
+
+- **The build needs the full git history.** Most CI systems fetch only the last commit, and then every page would get that commit's date. The plugin notices such a shallow clone, prints one warning and uses no git date. With GitHub Actions, fetch everything:
+
+    ```yaml
+    - uses: actions/checkout@v7
+      with:
+          fetch-depth: 0
+    ```
+
+- Only the page's own file counts. A home page that is put together from other files (teasers, stacks) keeps the date of its own `index.md`; set `updated:` on it when that matters.
+- A page without a source file, such as a tag page another plugin generates, and a page that was never committed get no git date. An edit you have not committed yet does not count either.
+- Without git, or when the site is in no repository, the plugin prints one warning and goes on with the frontmatter dates. The build never fails because of git.
+- The date is the commit's (the committer date), in UTC: `2026-12-24T08:15:00Z`.
+- A site in a subfolder of its repository and a `folders.pages` of your own both work. Git is called once per build, not once per page.
 
 There is no `<changefreq>` and no `<priority>`. Both are optional in the protocol, and Google ignores them.
 

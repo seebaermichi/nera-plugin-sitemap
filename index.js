@@ -10,7 +10,9 @@ import path from 'node:path'
 import { assertCoreVersion } from '@nera-static/plugin-utils/guard'
 import { createLogger } from '@nera-static/plugin-utils/log'
 import { joinUrl, resolveOrigin } from '@nera-static/plugin-utils/urls'
+import { textOr } from '@nera-static/plugin-utils/values'
 import { CACHE_DIR, loadConfig } from './src/config.js'
+import { readGitDates } from './src/git.js'
 import { robotsAssets } from './src/robots.js'
 import { buildSitemap, protocolLimitWarning } from './src/sitemap.js'
 
@@ -33,6 +35,10 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
         return []
     }
 
+    // Git is asked only with the opt-in key, once for the whole pages folder.
+    const gitDates = config.lastmod_from_git
+        ? readGitDates({ pagesDir: path.resolve(cwd, textOr(app.folders?.pages, 'pages')), warn: log.warn })
+        : undefined
     const xml = buildSitemap(pagesData, {
         origin,
         basePath: app.basePath,
@@ -42,6 +48,7 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
         lang: app.lang,
         alternates: config.alternates,
         identifier: config.alternates_identifier,
+        gitDates,
         onWarning: log.warn,
     })
     const limitWarning = protocolLimitWarning(xml)

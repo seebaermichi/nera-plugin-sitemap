@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAX_BYTES, MAX_URLS, buildSitemap, collectAlternates, isListed, pickLastmod, protocolLimitWarning } from '../src/sitemap.js'
 
 const ORIGIN = 'https://example.com'
+const alternateUrls = (xml) => [...xml.matchAll(/<xhtml:link .* href="(.*)"\/>/g)].map((match) => match[1])
 const pageData = (meta) => ({ content: '', meta: { layout: 'pages/default.pug', ...meta } })
 
 describe('pickLastmod', () => {
@@ -545,6 +546,67 @@ describe('hreflang alternates', () => {
             ['/de/a.html', { lang: 'de' }],
         ]), { origin: ORIGIN })
         expect(alternates.size).toBe(0)
+    })
+})
+
+describe('short_index_urls', () => {
+    const PATHS = ['/index.html', '/de/index.html', '/blog/index.html', '/blog/post.html', '/myindex.html']
+    const pages = PATHS.map((href) => pageData({ href }))
+    const locs = (xml) => [...xml.matchAll(/<loc>(.*)<\/loc>/g)].map((match) => match[1])
+
+    it.each([
+        ['on a root-served site', ''],
+        ['with base_path', '/docs'],
+    ])('lists index pages under their folder, every other page unchanged, %s', (_, basePath) => {
+        const xml = buildSitemap(pages, { origin: ORIGIN, basePath, shortIndexUrls: true })
+        // Still in `meta.href` order: /blog/index.html before /blog/post.html, /index.html after /de/.
+        expect(locs(xml)).toEqual(['/blog/', '/blog/post.html', '/de/', '/', '/myindex.html']
+            .map((href) => `${ORIGIN}${basePath}${href}`))
+    })
+
+    it.each([[undefined], [false], ['true']])('changes nothing for %j', (shortIndexUrls) => {
+        const xml = buildSitemap(pages, { origin: ORIGIN, shortIndexUrls })
+        expect(xml).toBe(buildSitemap(pages, { origin: ORIGIN }))
+        expect(locs(xml)).toContain(`${ORIGIN}/index.html`)
+    })
+
+    it('still matches exclude patterns against meta.href', () => {
+        const options = { origin: ORIGIN, shortIndexUrls: true }
+        expect(locs(buildSitemap(pages, { ...options, exclude: ['/de/index.html'] }))).not.toContain(`${ORIGIN}/de/`)
+        expect(locs(buildSitemap(pages, { ...options, exclude: ['/de/'] }))).toContain(`${ORIGIN}/de/`)
+    })
+
+    it('shortens the alternates paired by slug', () => {
+        const xml = buildSitemap([
+            pageData({ href: '/index.html', lang: 'en', slug: 'home' }),
+            pageData({ href: '/de/index.html', lang: 'de', slug: 'home' }),
+        ], { origin: ORIGIN, shortIndexUrls: true })
+        expect(alternateUrls(xml)).toEqual(['/de/', '/', '/de/', '/'].map((href) => `${ORIGIN}${href}`))
+    })
+
+    it.each([
+        ['long', '/index.html', '/%C3%BCber/index.html'],
+        ['short', '/', '/%C3%BCber/'],
+    ])('keeps all four alternates when canonical-links writes %s URLs', (_, en, de) => {
+        const alternateLinks = (hreflang, href) => [{ href: `${ORIGIN}/docs${href}`, hreflang, rel: 'alternate' }]
+        const xml = buildSitemap([
+            pageData({ href: '/index.html', lang: 'en', alternateLinks: alternateLinks('de', de) }),
+            pageData({ href: '/über/index.html', lang: 'de', alternateLinks: alternateLinks('en', en) }),
+        ], { origin: ORIGIN, basePath: '/docs', shortIndexUrls: true })
+        const pair = [`${ORIGIN}/docs/%C3%BCber/`, `${ORIGIN}/docs/`]
+        expect(alternateUrls(xml)).toEqual([...pair, ...pair])
+    })
+
+    it('does not resolve short canonical-links URLs without the key', () => {
+        const listed = new Map([
+            ['/index.html', { lang: 'en', alternateLinks: [{ href: `${ORIGIN}/de/`, hreflang: 'de' }] }],
+            ['/de/index.html', { lang: 'de' }],
+        ])
+        expect(collectAlternates(listed, { origin: ORIGIN }).size).toBe(0)
+        expect(collectAlternates(listed, { origin: ORIGIN, shortIndexUrls: true }).get('/index.html')).toEqual([
+            { hreflang: 'de', href: '/de/index.html' },
+            { hreflang: 'en', href: '/index.html' },
+        ])
     })
 })
 

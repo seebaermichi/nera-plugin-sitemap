@@ -8,7 +8,7 @@ import { escapeXml } from '@nera-static/plugin-utils/html'
 import { pageLang } from '@nera-static/plugin-utils/lang'
 import { isNoindex, isRenderedPage } from '@nera-static/plugin-utils/pages'
 import { byString } from '@nera-static/plugin-utils/sort'
-import { joinUrl } from '@nera-static/plugin-utils/urls'
+import { joinUrl, publicHref } from '@nera-static/plugin-utils/urls'
 import { isText, textOr } from '@nera-static/plugin-utils/values'
 
 const NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9'
@@ -19,6 +19,12 @@ export const MAX_URLS = 50000
 
 /** The protocol's cap for one uncompressed sitemap file: 50 MB. */
 export const MAX_BYTES = 50 * 1024 * 1024
+
+// The absolute URL a page is announced under. Only for URLs that are written
+// or matched against canonical-links' ones: `meta.href` stays the page's
+// identity for lookup, sorting, deduplication and `exclude`.
+const pageUrl = (href, { origin, basePath, shortIndexUrls }) =>
+    joinUrl(origin, basePath, publicHref(href, { short_index_urls: shortIndexUrls }))
 
 /**
  * A page's `<lastmod>` in W3C Datetime form (UTC), or null: its updated
@@ -95,16 +101,19 @@ function pairByIdentifier(listed, identifier, langOf, onWarning) {
 // Translations taken from plugin-canonical-links' `meta.alternateLinks`.
 // Its `href` is `origin + basePath + meta.href`, percent-encoded since
 // canonical-links 2.3.0 and unencoded before it, and `origin + meta.href`
-// before 2.2.3. All three forms are resolved back to a listed page (set
+// before 2.2.3. With `shortIndexUrls` the encoded short form (`/de/` for
+// `/de/index.html`) is known too, for a canonical-links that follows
+// `short_index_urls`. Every form is resolved back to a listed page (set
 // oldest first, so the current one wins if they collide) and the URL is
 // rebuilt from that page's `href`; a link to an unlisted page (excluded,
 // no layout) or to a page in another language than its `hreflang` is
 // dropped.
-function pairByAlternateLinks(listed, origin, basePath, langOf) {
+function pairByAlternateLinks(listed, { origin, basePath, shortIndexUrls }, langOf) {
     const byUrl = new Map()
     for (const href of listed.keys()) byUrl.set(`${origin}${href}`, href)
     for (const href of listed.keys()) byUrl.set(`${origin}${basePath}${href}`, href)
     for (const href of listed.keys()) byUrl.set(joinUrl(origin, basePath, href), href)
+    for (const href of listed.keys()) byUrl.set(pageUrl(href, { origin, basePath, shortIndexUrls }), href)
 
     const translations = new Map()
     for (const [href, meta] of listed) {
@@ -135,13 +144,16 @@ function pairByAlternateLinks(listed, origin, basePath, langOf) {
  * through `onWarning`; the first in href order is kept.
  *
  * @param {Map<string, object>} listed listed pages, href → meta, in href order
- * @param {{ origin: string, basePath?: string, lang?: string, identifier?: string,
- *   onWarning?: (message: string) => void }} options
+ * @param {{ origin: string, basePath?: string, shortIndexUrls?: unknown, lang?: string,
+ *   identifier?: string, onWarning?: (message: string) => void }} options
+ *   `shortIndexUrls` the site's `short_index_urls`: with `true`, short
+ *   canonical-links URLs are resolved as well
  * @returns {Map<string, Array<{ hreflang: string, href: string }>>}
  */
 export function collectAlternates(listed, {
     origin,
     basePath = '',
+    shortIndexUrls,
     lang,
     identifier = 'slug',
     onWarning = () => {},
@@ -150,7 +162,7 @@ export function collectAlternates(listed, {
     const fromLinks = [...listed.values()]
         .some((meta) => Array.isArray(meta.alternateLinks) && meta.alternateLinks.length > 0)
     const translations = fromLinks
-        ? pairByAlternateLinks(listed, origin, basePath || '', langOf)
+        ? pairByAlternateLinks(listed, { origin, basePath: basePath || '', shortIndexUrls }, langOf)
         : pairByIdentifier(listed, identifier, langOf, onWarning)
 
     const alternates = new Map()
@@ -171,10 +183,11 @@ export function collectAlternates(listed, {
  * `<urlset>` declare the `xhtml` namespace.
  *
  * @param {Array<{ meta: object }>} pagesData core's page data
- * @param {{ origin: string, basePath?: string, robots?: string, exclude?: string[],
- *   lang?: string, alternates?: 'auto' | false, identifier?: string,
+ * @param {{ origin: string, basePath?: string, shortIndexUrls?: unknown, robots?: string,
+ *   exclude?: string[], lang?: string, alternates?: 'auto' | false, identifier?: string,
  *   onWarning?: (message: string) => void }} options
- *   `origin` already trimmed (`resolveOrigin`), `robots` and `lang` the
+ *   `origin` already trimmed (`resolveOrigin`), `shortIndexUrls` the site's
+ *   `short_index_urls` (only `true` writes `/` for `/index.html`), `robots` and `lang` the
  *   site-wide `app.robots`/`app.lang` defaults, `identifier` the frontmatter
  *   key pairing translations, `onWarning` told about duplicate translations
  *   and about frontmatter dates that are not real dates
@@ -183,6 +196,7 @@ export function collectAlternates(listed, {
 export function buildSitemap(pagesData, {
     origin,
     basePath = '',
+    shortIndexUrls,
     robots,
     exclude = [],
     lang,
@@ -200,8 +214,8 @@ export function buildSitemap(pagesData, {
     const listed = new Map([...byHref].sort(([a], [b]) => byString(a, b)))
     const alternatesOf = alternates === false
         ? new Map()
-        : collectAlternates(listed, { origin, basePath, lang, identifier, onWarning })
-    const url = (href) => escapeXml(joinUrl(origin, basePath, href))
+        : collectAlternates(listed, { origin, basePath, shortIndexUrls, lang, identifier, onWarning })
+    const url = (href) => escapeXml(pageUrl(href, { origin, basePath, shortIndexUrls }))
 
     const body = []
     for (const [href, meta] of listed) {

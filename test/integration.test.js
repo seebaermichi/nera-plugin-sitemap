@@ -130,6 +130,44 @@ describe('a site deployed under base_path', () => {
     })
 })
 
+describe('a base_path site with short_index_urls: true', () => {
+    let root
+    let warnings
+
+    beforeAll(async () => {
+        root = makeSitemapSite({
+            'config/app.yaml': 'name: Demo\nlang: en\norigin: https://example.org\nbase_path: /sub/\nshort_index_urls: true\n',
+            'pages/index.md': markdown('title: Home\nlayout: layout.pug\nslug: home'),
+            'pages/de/index.md': markdown('title: Start\nlayout: layout.pug\nlang: de\nslug: home'),
+        })
+        warnings = (await buildSite(root)).warnings
+    }, 60_000)
+
+    it('builds without warnings', () => {
+        expect(warnings).toEqual([])
+    })
+
+    it('lists the index pages and their alternates under the folder URL', () => {
+        const xml = readPublic(root, 'sitemap.xml')
+        expect([...xml.matchAll(/<loc>(.*)<\/loc>/g)].map((match) => match[1])).toEqual([
+            'https://example.org/sub/de/impressum.html',
+            'https://example.org/sub/de/',
+            'https://example.org/sub/',
+            'https://example.org/sub/q&amp;a.html',
+        ])
+        expect(xml).toContain('hreflang="de" href="https://example.org/sub/de/"/>')
+        expect(xml).toContain('hreflang="en" href="https://example.org/sub/"/>')
+        expect(xml).not.toContain('index.html')
+    })
+
+    it('keeps the full sitemap URL in robots.txt and the files in public/', () => {
+        expect(readPublic(root, 'robots.txt')).toBe(
+            'User-agent: *\nAllow: /\n\nSitemap: https://example.org/sub/sitemap.xml\n',
+        )
+        expect(exists(root, 'de/index.html')).toBe(true)
+    })
+})
+
 describe('a site with its own robots.txt', () => {
     let root
     let warnings

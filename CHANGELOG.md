@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.3.0] - 2026-12-27
 
+### Added
+
+-   `short_index_urls: true` in `config/app.yaml` lists every index page under its folder URL: `https://example.com/` instead of `https://example.com/index.html`, `/de/` instead of `/de/index.html`, in `<loc>` and in the `hreflang` alternates. Without the key, or with any value but `true`, the URLs stay as they are. `exclude` patterns still match `/index.html`.
+
 ### Changed
 
 -   Requires `@nera-static/plugin-utils` `^1.18.0` (was `^1.8.0`).

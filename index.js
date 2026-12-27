@@ -36,6 +36,7 @@ export function getAssets({ app = {}, pagesData = [] } = {}) {
     const xml = buildSitemap(pagesData, {
         origin,
         basePath: app.basePath,
+        shortIndexUrls: app.short_index_urls,
         robots: app.robots,
         exclude: config.exclude,
         lang: app.lang,

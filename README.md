@@ -125,7 +125,23 @@ Two pages with the same `slug` in the same language cannot both be that language
 
 Only listed pages appear as alternates, so a translation that is excluded or `noindex` is never linked. A page without a translation, and so a single-language site, gets no alternates. Set `alternates: false` to turn them off.
 
-URLs are `origin` + `base_path` + the page's path, exactly as the site links to it: `pages/index.md` is listed as `https://example.com/index.html`, not shortened to `/`.
+## Short URLs for index pages
+
+URLs are `origin` + `base_path` + the page's path: `pages/index.md` is listed as `https://example.com/index.html`. To list index pages under their folder instead, set the site-wide key in `config/app.yaml` (not in `config/sitemap.yaml`):
+
+```yaml
+short_index_urls: true
+```
+
+| Page | Default | `short_index_urls: true` |
+| --- | --- | --- |
+| `pages/index.md` | `https://example.com/index.html` | `https://example.com/` |
+| `pages/de/index.md` | `https://example.com/de/index.html` | `https://example.com/de/` |
+| `pages/blog/post.md` | `https://example.com/blog/post.html` | unchanged |
+
+It applies to `<loc>` and to the `hreflang` alternates. Only `true` turns it on. The files in `public/`, the links in your pages and the order of the sitemap entries do not change, and `exclude` patterns still match the page's path with `/index.html`.
+
+`@nera-static/plugin-canonical-links` up to 2.3.0 does not read the key: its canonical links keep `/index.html` while the sitemap says `/`. The sitemap's alternates are complete either way.
 
 ## `lastmod`
 

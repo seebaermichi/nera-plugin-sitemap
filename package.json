@@ -1,6 +1,6 @@
 {
     "name": "@nera-static/plugin-sitemap",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "A plugin for Nera static site generator to generate a sitemap.xml for every rendered page, plus a robots.txt pointer to it.",
     "main": "index.js",
     "type": "module",
@@ -49,7 +49,7 @@
         "@nera-static/core": ">=4.13.0"
     },
     "dependencies": {
-        "@nera-static/plugin-utils": "^1.8.0"
+        "@nera-static/plugin-utils": "^1.18.0"
     },
     "devDependencies": {
         "@nera-static/core": "^4.15.1",

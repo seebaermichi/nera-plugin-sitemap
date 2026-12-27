@@ -506,6 +506,39 @@ describe('hreflang alternates', () => {
         ])
     })
 
+    // canonical-links 2.3.0 percent-encodes its hrefs.
+    it.each([
+        ['on a root-served site', ''],
+        ['with base_path', '/docs'],
+    ])('resolves percent-encoded canonical-links alternates %s', (_, basePath) => {
+        const encodedLink = (hreflang, path) => [{ href: `${ORIGIN}${basePath}${path}`, hreflang, rel: 'alternate' }]
+        const xml = buildSitemap([
+            pageData({ href: '/about.html', lang: 'en', alternateLinks: encodedLink('de', '/de/%C3%BCber.html') }),
+            pageData({ href: '/de/über.html', lang: 'de', alternateLinks: encodedLink('en', '/about.html') }),
+        ], { origin: ORIGIN, basePath })
+
+        const pair = [link('de', `${basePath}/de/%C3%BCber.html`), link('en', `${basePath}/about.html`)]
+        expect(xml.split('\n').filter((line) => line.includes('<xhtml:link'))).toEqual([...pair, ...pair])
+    })
+
+    // Under base_path /de the old form (no base_path) of the page at `path`
+    // and the current form of /über.html are the same string; the current
+    // form is the one meant.
+    it.each([
+        ['encoded', '/de/%C3%BCber.html'],
+        ['unencoded', '/de/über.html'],
+    ])('prefers the current form when an %s link fits two pages', (_, path) => {
+        const alternates = collectAlternates(new Map([
+            ['/a.html', { lang: 'en', alternateLinks: [{ href: `${ORIGIN}${path}`, hreflang: 'de' }] }],
+            [path, { lang: 'de' }],
+            ['/über.html', { lang: 'de' }],
+        ]), { origin: ORIGIN, basePath: '/de' })
+        expect(alternates.get('/a.html')).toEqual([
+            { hreflang: 'de', href: '/über.html' },
+            { hreflang: 'en', href: '/a.html' },
+        ])
+    })
+
     it('drops a canonical-links alternate whose page has another language', () => {
         const alternates = collectAlternates(new Map([
             ['/a.html', { lang: 'en', alternateLinks: [{ href: `${ORIGIN}/de/a.html`, hreflang: 'fr' }] }],

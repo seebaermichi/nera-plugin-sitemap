@@ -93,16 +93,18 @@ function pairByIdentifier(listed, identifier, langOf, onWarning) {
 }
 
 // Translations taken from plugin-canonical-links' `meta.alternateLinks`.
-// Its `href` is `origin + basePath + meta.href` since canonical-links
-// 2.2.3 and `origin + meta.href` before it, unencoded either way, so
-// both forms are resolved back to a listed page (the current one wins if
-// they collide) and the URL is rebuilt from that page's `href`; a link to
-// an unlisted page (excluded, no layout) or to a page in another language
-// than its `hreflang` is dropped.
+// Its `href` is `origin + basePath + meta.href`, percent-encoded since
+// canonical-links 2.3.0 and unencoded before it, and `origin + meta.href`
+// before 2.2.3. All three forms are resolved back to a listed page (set
+// oldest first, so the current one wins if they collide) and the URL is
+// rebuilt from that page's `href`; a link to an unlisted page (excluded,
+// no layout) or to a page in another language than its `hreflang` is
+// dropped.
 function pairByAlternateLinks(listed, origin, basePath, langOf) {
     const byUrl = new Map()
     for (const href of listed.keys()) byUrl.set(`${origin}${href}`, href)
     for (const href of listed.keys()) byUrl.set(`${origin}${basePath}${href}`, href)
+    for (const href of listed.keys()) byUrl.set(joinUrl(origin, basePath, href), href)
 
     const translations = new Map()
     for (const [href, meta] of listed) {
